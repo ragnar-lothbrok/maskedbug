@@ -70,7 +70,7 @@ test('github link copes with a huge description and broken emoji', () => {
 });
 
 test('zip opens with the system unzip', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'bugcapsule-'));
+  const dir = mkdtempSync(join(tmpdir(), 'maskedbug-'));
   try {
     writeFileSync(join(dir, 'a.zip'), Buffer.from(await zip([{ name: 'report.md', data: 'héllo' }, { name: 'b.bin', data: new Uint8Array([0, 255, 1]) }]).arrayBuffer()));
     assert.match(execFileSync('unzip', ['-t', join(dir, 'a.zip')], { encoding: 'utf8' }), /No errors detected/);

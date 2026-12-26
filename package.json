@@ -1,11 +1,11 @@
 {
-  "name": "bugcapsule",
-  "version": "0.1.0",
+  "name": "maskedbug",
+  "version": "0.1.1",
   "description": "A small Report a bug widget that masks private data by default and needs no server.",
   "license": "MIT",
   "author": "Raghunandan Gupta",
   "type": "module",
-  "main": "dist/bugcapsule.esm.js",
+  "main": "dist/maskedbug.esm.js",
   "files": [
     "dist",
     "README.md",
@@ -13,9 +13,9 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ragnar-lothbrok/bugcapsule.git"
+    "url": "git+https://github.com/ragnar-lothbrok/maskedbug.git"
   },
-  "homepage": "https://ragnar-lothbrok.github.io/bugcapsule/",
+  "homepage": "https://ragnar-lothbrok.github.io/maskedbug/",
   "scripts": {
     "build": "node build.mjs",
     "test:unit": "node --test test/*.test.js",

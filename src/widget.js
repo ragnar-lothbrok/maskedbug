@@ -17,7 +17,7 @@ export function createWidget({ masker, recorder, options, host }) {
     root.adoptedStyleSheets = [sheet];
   } catch { root.append(h('style', {}, css)); }
 
-  const uid = `bugcapsule-${++copies}`;
+  const uid = `maskedbug-${++copies}`;
   let env = [];
   let events = [];
   const removed = new Set();

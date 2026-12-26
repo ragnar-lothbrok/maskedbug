@@ -16,7 +16,7 @@ export function formatEvent(e) {
 export function buildReport({ title, description, environment = [], events = [], screenshots = [], created = Date.now() }, masker) {
   const mask = (v, limit) => (typeof v === 'string' ? masker.text(v, limit) : v);
   return {
-    format: 'bugcapsule/1',
+    format: 'maskedbug/1',
     title: mask(title || '', 200).replace(/\s+/g, ' ').trim() || 'Bug report',
     description: mask(description || '', 4000).trim(),
     created: new Date(created).toISOString(),
@@ -58,7 +58,7 @@ export function isRepo(repo) {
 
 /** A prefilled "new issue" link. Drops the oldest entries first when it is too long. */
 export function githubIssue(report, repo, limit = GITHUB_URL_LIMIT) {
-  if (!isRepo(repo)) throw new Error('BugCapsule: repo must look like "owner/name"');
+  if (!isRepo(repo)) throw new Error('MaskedBug: repo must look like "owner/name"');
   // encodeURIComponent throws on half of an emoji.
   const enc = (s) => encodeURIComponent(s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD'));
   const make = (r, omitted) => {

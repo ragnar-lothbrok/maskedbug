@@ -3,17 +3,17 @@ import { createRecorder } from './recorder.js';
 import { createWidget } from './widget.js';
 import { isRepo } from './report.js';
 
-const KEY = Symbol.for('bugcapsule');
+const KEY = Symbol.for('maskedbug');
 
 /** Start recording and add the button. Calling it again returns the running instance. */
 export function init(options = {}) {
   if (window[KEY]) return window[KEY];
-  if (options.repo && !isRepo(options.repo)) throw new Error('BugCapsule: repo must look like "owner/name"');
+  if (options.repo && !isRepo(options.repo)) throw new Error('MaskedBug: repo must look like "owner/name"');
   if (options.privateSelector) document.querySelector(options.privateSelector); // throws early on a bad selector
 
   const masker = createMasker({ patterns: options.patterns });
   const host = document.createElement('div');
-  host.setAttribute('data-bugcapsule', '');
+  host.setAttribute('data-maskedbug', '');
   if (options.position) host.dataset.position = options.position;
   if (options.theme) host.dataset.theme = options.theme;
   const recorder = createRecorder(window, masker, {

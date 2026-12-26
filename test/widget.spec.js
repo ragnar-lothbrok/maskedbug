@@ -8,7 +8,7 @@ async function start(page, options = '{}') {
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
   await page.goto('/test/fixture.html?user=query-secret');
-  await page.evaluate(`window.capsule = BugCapsule.init(${options})`);
+  await page.evaluate(`window.widget = MaskedBug.init(${options})`);
   return problems;
 }
 
@@ -203,14 +203,14 @@ test('console, fetch and XMLHttpRequest behave as before', async ({ page }) => {
 test('destroy restores everything', async ({ page }) => {
   await start(page);
   const result = await page.evaluate(() => {
-    const same = BugCapsule.init() === capsule;
-    capsule.destroy();
+    const same = MaskedBug.init() === widget;
+    widget.destroy();
     return {
       same,
       console: Object.entries(original.console).every(([k, fn]) => console[k] === fn),
       fetch: fetch === original.fetch, descriptor: JSON.stringify(Object.getOwnPropertyDescriptor(window, 'fetch')) === original.fetchDescriptor,
       open: XMLHttpRequest.prototype.open === original.open, send: XMLHttpRequest.prototype.send === original.send,
-      host: document.querySelector('[data-bugcapsule]'),
+      host: document.querySelector('[data-maskedbug]'),
     };
   });
   expect(result).toEqual({ same: true, console: true, fetch: true, descriptor: true, open: true, send: true, host: null });
@@ -222,7 +222,7 @@ test('destroy leaves a later wrapper in place', async ({ page }) => {
     const ours = window.fetch;
     const later = (...args) => ours(...args);
     window.fetch = later;
-    capsule.destroy();
+    widget.destroy();
     return [window.fetch === later, (await fetch('/status/404')).status];
   })).toEqual([true, 404]);
 });
@@ -293,11 +293,11 @@ test('screen capture: picture, tracks stopped, and a refusal', async ({ page }) 
     window.refuse = false;
     Object.defineProperty(navigator, 'mediaDevices', { value: { async getDisplayMedia() {
       if (window.refuse) throw new DOMException('no', 'NotAllowedError');
-      window.widgetHidden = document.querySelector('[data-bugcapsule]').getClientRects().length === 0 && !document.querySelector('[data-bugcapsule]').shadowRoot.querySelector('dialog').open;
+      window.widgetHidden = document.querySelector('[data-maskedbug]').getClientRects().length === 0 && !document.querySelector('[data-maskedbug]').shadowRoot.querySelector('dialog').open;
       return (window.stream = c.captureStream(30));
     } } });
-    capsule.destroy();
-    window.capsule = BugCapsule.init();
+    widget.destroy();
+    window.widget = MaskedBug.init();
   });
   await page.getByRole('button', { name: 'Report a bug' }).click();
   await page.getByRole('button', { name: 'Capture screen' }).click();

@@ -1,17 +1,17 @@
-# BugCapsule
+# MaskedBug
 
 A "Report a bug" button for your website. It masks private-looking data, shows the reporter everything before it is shared, and needs no server.
 
-**[Try the demo](https://ragnar-lothbrok.github.io/bugcapsule/)**
+**[Try the demo](https://ragnar-lothbrok.github.io/maskedbug/)**
 
 Someone hits a problem, presses the button, and gets a report with recent errors, failed requests and clicks already filled in. They can remove any line, black out parts of a screenshot, then copy the report, save it, open a prefilled GitHub issue, or send it to an address you choose.
 
 ## Quick start
 
-Download [`dist/bugcapsule.min.js`](dist/bugcapsule.min.js), put it on your site, and add this early in `<head>` so that it catches errors during page load:
+Download [`dist/maskedbug.min.js`](dist/maskedbug.min.js), put it on your site, and add this early in `<head>` so that it catches errors during page load:
 
 ```html
-<script src="/bugcapsule.min.js" data-repo="your-name/your-repo"></script>
+<script src="/maskedbug.min.js" data-repo="your-name/your-repo"></script>
 ```
 
 `data-repo` turns on the "GitHub issue" button. Leave it out if you do not want that.
@@ -23,9 +23,9 @@ The file is about 30 KB, or 13 KB gzipped, with no dependencies.
 The widget makes no network requests itself. Pass `onSubmit` and it adds a Send button:
 
 ```html
-<script src="/bugcapsule.min.js" data-manual></script>
+<script src="/maskedbug.min.js" data-manual></script>
 <script>
-  BugCapsule.init({
+  MaskedBug.init({
     async onSubmit({ json, screenshots }) {
       const form = new FormData();
       form.append('report', json);
@@ -41,7 +41,7 @@ If the callback throws, the reporter is told and keeps the draft. It receives `r
 
 ## Settings
 
-Use data attributes for automatic start, or `data-manual` and `BugCapsule.init({...})`. There is also an ES module at `dist/bugcapsule.esm.js` that exports `init`.
+Use data attributes for automatic start, or `data-manual` and `MaskedBug.init({...})`. There is also an ES module at `dist/maskedbug.esm.js` that exports `init`.
 
 | `init` option | Data attribute | Default | What it does |
 | --- | --- | --- | --- |
@@ -56,7 +56,7 @@ Use data attributes for automatic start, or `data-manual` and `BugCapsule.init({
 | `button` | | `true` | `false` hides the button, so you can call `open()` from your own |
 | `onSubmit`, `submitLabel` | | none, Send | Your own delivery |
 
-`init` returns `{ open, close, destroy }`. Calling it again returns the same instance. `destroy()` removes the widget and puts back the original `console`, `fetch` and `XMLHttpRequest`. If another script wrapped one of them later, that wrapper is left in place and BugCapsule's part only passes calls through.
+`init` returns `{ open, close, destroy }`. Calling it again returns the same instance. `destroy()` removes the widget and puts back the original `console`, `fetch` and `XMLHttpRequest`. If another script wrapped one of them later, that wrapper is left in place and MaskedBug's part only passes calls through.
 
 ### Mark something as private
 
@@ -95,7 +95,7 @@ Masking runs when something is recorded, so the original is not kept, and again 
 - **Pictures are not masked.** The reporter has to black out private parts. Blackouts replace the pixels in the saved image, and the original is dropped.
 - **Screen capture depends on the browser.** It needs HTTPS and is missing on most phones. Attaching an image works everywhere.
 - **GitHub links are short.** Long reports lose their oldest entries first, and the dialog says how many. Images cannot be put in a link. Issues in a public repo are public.
-- DevTools shows BugCapsule as the source line of console messages while it is running. Adding its file to the ignore list fixes that.
+- DevTools shows MaskedBug as the source line of console messages while it is running. Adding its file to the ignore list fixes that.
 - Work done inside web workers and iframes is not recorded.
 - Nothing survives a page reload, so a bug that navigates away loses its history.
 - There is no session replay or video.
@@ -105,9 +105,13 @@ A `Content-Security-Policy` needs only to allow the script itself: no inline sty
 
 ## Compared with other tools
 
-[BugPin](https://github.com/aranticlabs/bugpin) is a fuller open source tool, with an admin console, screen recording and integrations. It also redacts by default. It runs on a server you host, and in its widget code (read at commit `a37b453`, December 2026) I found no step where the reporter reads or removes the collected technical details before sending.
+Masking by default is not new, and neither is working without a server. What MaskedBug puts together is a ready-made dialog for your site's own visitors, where they read the report and remove lines before sharing it. I looked at these open source projects in December 2026:
 
-BugCapsule is for sites that do not want to run anything, and for reporters who should see what they are sharing. If you need a triage inbox or video, use something else.
+- **[BugPin](https://github.com/aranticlabs/bugpin)** is a fuller tool, with a visitor widget, an admin console, screen recording and integrations. It also redacts by default. It runs on a server you host, and in its widget code (commit `a37b453`) I found no step where the reporter reads or removes the collected technical details before sending.
+- **[Ko-dingman1/bugcapsule](https://github.com/Ko-dingman1/bugcapsule)** is the closest in approach: a library you add to your site that masks by default and needs no server. It is aimed at developers. You trigger captures from code and inspect the file with a command line tool, and it can also include browser storage and, if you opt in, response bodies. At commit `2cc57cd` it has no dialog for visitors and no screenshots.
+- **[OpenJam](https://github.com/SaintPepsi/openjam)** is a Chrome extension with session replay, so the person reporting has to install it.
+
+If you need a triage inbox, video or replay, use one of those.
 
 ## Development
 

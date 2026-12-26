@@ -93,3 +93,9 @@ test('the sample report in the README is what the code produces', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   assert.ok(readme.includes(`\`\`\`\`markdown\n${toMarkdown(sampleReport()).trimEnd()}\n\`\`\`\`\n`));
 });
+
+test('the built files are plain ASCII, so pages in any encoding show them correctly', () => {
+  for (const name of ['maskedbug.min.js', 'maskedbug.esm.js']) {
+    assert.doesNotMatch(readFileSync(new URL(`../dist/${name}`, import.meta.url), 'latin1'), /[^\x00-\x7f]/, name);
+  }
+});

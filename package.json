@@ -1,0 +1,30 @@
+{
+  "name": "bugcapsule",
+  "version": "0.1.0",
+  "description": "A small Report a bug widget that masks private data by default and needs no server.",
+  "license": "MIT",
+  "author": "Raghunandan Gupta",
+  "type": "module",
+  "main": "dist/bugcapsule.esm.js",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ragnar-lothbrok/bugcapsule.git"
+  },
+  "homepage": "https://ragnar-lothbrok.github.io/bugcapsule/",
+  "scripts": {
+    "build": "node build.mjs",
+    "test:unit": "node --test test/*.test.js",
+    "test:browser": "playwright test",
+    "test": "npm run build && npm run test:unit && npm run test:browser",
+    "serve": "node serve.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "esbuild": "^0.28.2"
+  }
+}

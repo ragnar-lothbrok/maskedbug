@@ -1,0 +1,125 @@
+# BugCapsule
+
+A "Report a bug" button for your website. It masks private-looking data, shows the reporter everything before it is shared, and needs no server.
+
+**[Try the demo](https://ragnar-lothbrok.github.io/bugcapsule/)**
+
+Someone hits a problem, presses the button, and gets a report with recent errors, failed requests and clicks already filled in. They can remove any line, black out parts of a screenshot, then copy the report, save it, open a prefilled GitHub issue, or send it to an address you choose.
+
+## Quick start
+
+Download [`dist/bugcapsule.min.js`](dist/bugcapsule.min.js), put it on your site, and add this early in `<head>` so that it catches errors during page load:
+
+```html
+<script src="/bugcapsule.min.js" data-repo="your-name/your-repo"></script>
+```
+
+`data-repo` turns on the "GitHub issue" button. Leave it out if you do not want that.
+
+The file is about 30 KB, or 13 KB gzipped, with no dependencies.
+
+### Send reports to your own endpoint
+
+The widget makes no network requests itself. Pass `onSubmit` and it adds a Send button:
+
+```html
+<script src="/bugcapsule.min.js" data-manual></script>
+<script>
+  BugCapsule.init({
+    async onSubmit({ json, screenshots }) {
+      const form = new FormData();
+      form.append('report', json);
+      for (const shot of screenshots) form.append('screenshots', shot.blob, shot.name);
+      const response = await fetch('/bug-reports', { method: 'POST', body: form });
+      if (!response.ok) throw new Error('Not saved');
+    },
+  });
+</script>
+```
+
+If the callback throws, the reporter is told and keeps the draft. It receives `report` (an object), `json`, `markdown`, `screenshots` (`name`, `width`, `height`, `blob`) and `zip()`, all after masking and removals. Treat a report as untrusted input on your server, as you would any form.
+
+## Settings
+
+Use data attributes for automatic start, or `data-manual` and `BugCapsule.init({...})`. There is also an ES module at `dist/bugcapsule.esm.js` that exports `init`.
+
+| `init` option | Data attribute | Default | What it does |
+| --- | --- | --- | --- |
+| `repo` | `data-repo` | none | `owner/name` for GitHub issues |
+| `patterns` | `data-mask` (one regex, ignores case) | none | More text to mask: a regex, a string regex, or `{ pattern, replace }` |
+| `privateSelector` | `data-private` | none | CSS selector for private elements, on top of `[data-private]` |
+| `label` | `data-label` | Report a bug | Button and dialog text |
+| `position` | `data-position` | bottom right | `bottom-left` moves the button |
+| `theme` | `data-theme` | follows the system | `light` or `dark` |
+| `slowMs` | `data-slow-ms` | 3000 | Successful requests at least this slow are kept |
+| `keepMinutes` | `data-keep-minutes` | 5 | How long entries are kept |
+| `button` | | `true` | `false` hides the button, so you can call `open()` from your own |
+| `onSubmit`, `submitLabel` | | none, Send | Your own delivery |
+
+`init` returns `{ open, close, destroy }`. Calling it again returns the same instance. `destroy()` removes the widget and puts back the original `console`, `fetch` and `XMLHttpRequest`. If another script wrapped one of them later, that wrapper is left in place and BugCapsule's part only passes calls through.
+
+### Mark something as private
+
+```html
+<div data-private>Account: Asha Rao</div>
+```
+
+A click inside is recorded only as `[private element]`. This does **not** hide the element in screenshots, or text from it that your own code logs.
+
+## What is collected
+
+Kept in memory in the page, for five minutes, and gone when the page closes:
+
+| Kind | What is kept | At most |
+| --- | --- | --- |
+| Console | `log`, `info`, `warn`, `error` and `debug` text, including the contents of logged objects up to three levels deep | 30 |
+| Errors | Uncaught errors, unhandled rejections and files that failed to load, with up to eight stack lines | 20 |
+| Requests | `fetch` and `XMLHttpRequest` calls that failed or were slow: method, address, status, time. For `fetch`, the time runs until the response headers arrive | 20 |
+| Clicks | Element type, `id`, and the visible label of buttons and links | 20 |
+
+When the dialog opens it also notes the page address and title, browser name and major version, operating system, screen and window size, language, time zone, and whether the browser is online.
+
+**Not collected:** request or response bodies and headers, cookies, browser storage, typed or selected values, key presses, and query values in page and request addresses (parameter names are kept).
+
+Your own code can still log any of these. If it does, they are treated as console text, and only the masking below stands in the way.
+
+### What is masked
+
+Email addresses; passwords, tokens and keys written as `name: value`; bearer tokens, JWTs and common key formats; authorization and cookie lines; private keys; logins and query values in links; UUIDs, long hex ids and long random strings; and any run of nine or more digits, such as cards and phone numbers. Text the reporter types is masked the same way.
+
+Masking runs when something is recorded, so the original is not kept, and again when a report is built.
+
+## Limits
+
+- **Masking uses patterns and can miss things.** Names, street addresses, short codes and unusual formats will get through. It also hides harmless things, such as a long order number. The review step is there for this reason, so please do not switch to sending reports without it.
+- **Pictures are not masked.** The reporter has to black out private parts. Blackouts replace the pixels in the saved image, and the original is dropped.
+- **Screen capture depends on the browser.** It needs HTTPS and is missing on most phones. Attaching an image works everywhere.
+- **GitHub links are short.** Long reports lose their oldest entries first, and the dialog says how many. Images cannot be put in a link. Issues in a public repo are public.
+- DevTools shows BugCapsule as the source line of console messages while it is running. Adding its file to the ignore list fixes that.
+- Work done inside web workers and iframes is not recorded.
+- Nothing survives a page reload, so a bug that navigates away loses its history.
+- There is no session replay or video.
+- The interface is in English only.
+
+A `Content-Security-Policy` needs only to allow the script itself: no inline styles, HTML strings or remote files are used.
+
+## Compared with other tools
+
+[BugPin](https://github.com/aranticlabs/bugpin) is a fuller open source tool, with an admin console, screen recording and integrations. It also redacts by default. It runs on a server you host, and in its widget code (read at commit `a37b453`, December 2026) I found no step where the reporter reads or removes the collected technical details before sending.
+
+BugCapsule is for sites that do not want to run anything, and for reporters who should see what they are sharing. If you need a triage inbox or video, use something else.
+
+## Development
+
+```bash
+npm ci
+npx playwright install
+npm test        # builds, then runs unit tests and browser tests
+npm run serve   # demo at http://127.0.0.1:4178
+```
+
+The browser tests run in Chromium, Firefox and WebKit. They check masking in each output, that wrapped functions behave as before and are restored, and that blackouts change the exported pixels. `dist` is committed, and CI fails if it does not match the source.
+
+## Licence
+
+[MIT](LICENSE)

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self'; require-trusted-types-for 'script'">
+<title>Orders for jane@example.com</title>
+<link rel="icon" href="/icon.svg">
+<script>
+// What the page had before the widget loaded.
+window.original = {
+  console: Object.fromEntries(['log', 'info', 'warn', 'error', 'debug'].map((k) => [k, console[k]])),
+  fetch: window.fetch, open: XMLHttpRequest.prototype.open, send: XMLHttpRequest.prototype.send,
+  fetchDescriptor: JSON.stringify(Object.getOwnPropertyDescriptor(window, 'fetch')),
+};
+</script>
+<script src="/dist/bugcapsule.min.js" data-manual></script>
+</head>
+<body>
+<button id="save">Save order for jane@example.com</button>
+<input id="field" type="text" value="typed-secret">
+<div id="note" contenteditable="true">typed-note</div>
+<div data-private><button id="hidden-name" aria-label="Asha Rao">Asha Rao</button></div>
+<button id="mixed">Open <b data-private>Asha Rao</b></button>
+<div class="ward"><button id="ward">Ward Seven</button></div>
+</body>
+</html>

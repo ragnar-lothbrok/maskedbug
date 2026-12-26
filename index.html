@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BugCapsule: a bug report button with no server</title>
+<meta name="description" content="Add a Report a bug button with one script tag. Private data is masked by default, the reporter reviews everything, and no server is needed.">
+<link rel="icon" href="icon.svg">
+<script src="dist/bugcapsule.min.js" data-repo="ragnar-lothbrok/bugcapsule"></script>
+<style>
+:root{--ink:#17231e;--soft:#53635b;--paper:#fbfaf5;--card:#fff;--line:#d9ddd3;--green:#17624a;--on:#fff;--code:#eef1e9;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--ink:#e9efe9;--soft:#a9b8af;--paper:#121a16;--card:#1a2520;--line:#34433b;--green:#8fd3b6;--on:#0d2a1f;--code:#22302a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 system-ui,sans-serif}
+.wrap{max-width:960px;margin:auto;padding:0 22px 110px}
+header{display:flex;justify-content:space-between;align-items:center;padding:20px 0;gap:16px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700}
+.brand img{width:32px;height:32px}
+a{color:var(--green)}
+h1{font-size:clamp(32px,6vw,52px);line-height:1.1;letter-spacing:-.02em;max-width:15em;margin:34px 0 16px;text-wrap:balance}
+h2{font-size:25px;line-height:1.25;margin:52px 0 10px}
+h3{font-size:17px;margin:0 0 4px}
+p{margin:0 0 14px;max-width:66ch}
+.lead{font-size:19px;color:var(--soft)}
+button{font:inherit;padding:9px 16px;min-height:44px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.main{background:var(--green);border-color:var(--green);color:var(--on);font-weight:600}
+:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+pre,code{font-family:ui-monospace,monospace;background:var(--code);border-radius:6px}
+code{padding:1px 5px;font-size:.86em;overflow-wrap:anywhere}
+pre{padding:14px 16px;overflow-x:auto;font-size:14px}
+pre code{padding:0;background:none;overflow-wrap:normal}
+.steps{display:grid;gap:0;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0;margin:18px 0;list-style:none}
+.steps li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 18px;align-items:center;padding:16px 18px;border-top:1px solid var(--line)}
+.steps li:first-child{border-top:0}
+.steps p{margin:0;color:var(--soft);font-size:15px}
+.steps button{min-width:138px}
+input{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 11px;width:100%;max-width:300px;margin-top:6px}
+#said{min-height:1.6em;color:var(--soft);font-size:15px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.two ul{padding-left:20px;margin:6px 0}
+@media(max-width:640px){.two{grid-template-columns:1fr;gap:12px}.steps li{grid-template-columns:minmax(0,1fr)}.steps button{justify-self:start}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><span class="brand"><img src="icon.svg" alt="">BugCapsule</span><a href="https://github.com/ragnar-lothbrok/bugcapsule">Source on GitHub</a></header>
+<main>
+<h1>Bug reports your users can read before they share them</h1>
+<p class="lead">One script tag adds a “Report a bug” button. It keeps the last few minutes of errors, failed requests and clicks in the page, masks private-looking data, and lets the reporter remove anything before saving or sending it. There is no server.</p>
+<p><button class="main" id="open">Open the reporter</button></p>
+
+<h2>Make something go wrong</h2>
+<p>These buttons cause real problems on this page using made-up data. Then open the reporter and see what was kept.</p>
+<ul class="steps">
+<li><div><h3>Log a customer’s details</h3><p>Logs <code>jane@example.com</code> and card <code>4111 1111 1111 1111</code></p></div><button id="log">Write to console</button></li>
+<li><div><h3>Crash</h3><p>Throws an error nobody catches</p></div><button id="crash">Throw error</button></li>
+<li><div><h3>Request a missing file</h3><p>Fetches <code>missing.json?token=demo-secret-1</code></p></div><button id="request">Send request</button></li>
+<li><div><label for="typed"><strong>Type anything</strong></label><p>Clicks on a field are noted. What you type is not.</p><input id="typed" autocomplete="off" placeholder="Try a password"></div></li>
+<li data-private><div><h3>A part marked private</h3><p>Has <code>data-private</code>, so only “private element” is noted</p></div><button>Account of Asha Rao</button></li>
+</ul>
+<p id="said" role="status"></p>
+
+<h2>Add it to your site</h2>
+<pre tabindex="0"><code>&lt;script src="/bugcapsule.min.js" data-repo="your-name/your-repo"&gt;&lt;/script&gt;</code></pre>
+<p>Put it first in <code>&lt;head&gt;</code> so early errors are caught. Leave out <code>data-repo</code> if you do not want the GitHub option. The <a href="https://github.com/ragnar-lothbrok/bugcapsule#readme">README</a> covers settings and sending reports to your own endpoint.</p>
+
+<h2>What it keeps, and what it never reads</h2>
+<div class="two">
+<div><h3>Kept for five minutes, in memory</h3><ul><li>Console messages and uncaught errors</li><li>Failed or slow requests: method, address, status, time</li><li>Which controls were clicked</li><li>Page address, browser, screen, language, time zone</li></ul></div>
+<div><h3>Never read</h3><ul><li>Request or response bodies and headers</li><li>Cookies or browser storage</li><li>Anything typed into a field</li><li>Values in a page or request address’s query</li></ul></div>
+</div>
+<p>Masking works by pattern and can miss things, such as a person’s name in a console message. That is why the reporter sees the full text first.</p>
+</main>
+</div>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const said = (text) => { $('said').textContent = text; };
+$('open').onclick = () => BugCapsule.init().open();
+$('log').onclick = () => { console.log('Order failed for jane@example.com', { card: '4111 1111 1111 1111', password: 'hunter2', items: 3 }); said('Logged. Open the reporter to see the masked version.'); };
+$('crash').onclick = () => { said('Thrown. The error is now in the report.'); throw new Error('Basket total is not a number for user jane@example.com'); };
+$('request').onclick = async () => { const r = await fetch('missing.json?token=demo-secret-1&page=2'); said(`The request came back with ${r.status}. Its query values are not kept.`); };
+</script>
+</body>
+</html>

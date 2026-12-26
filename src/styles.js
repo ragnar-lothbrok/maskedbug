@@ -41,7 +41,7 @@ li button{flex:none;min-height:30px;padding:3px 10px;font-size:13px}
 .stage{display:block;margin:auto;max-width:100%;max-height:55dvh;touch-action:none;cursor:crosshair}
 .status{min-height:1.4em;font-size:14px}
 .status.bad{color:var(--bad)}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.sr{position:absolute;top:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 [hidden],:host([hidden]){display:none!important}
 @media (max-width:640px){dialog{width:100vw;height:100dvh;max-height:none;margin:0;border:0;border-radius:0}main,header{padding-left:16px;padding-right:16px}}
 `;

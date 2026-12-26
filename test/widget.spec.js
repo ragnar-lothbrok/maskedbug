@@ -80,6 +80,7 @@ test('masking holds in every output', async ({ page }) => {
   expect(list).toContain('POST http://127.0.0.1:4178/status/500/[email]?name=[hidden] -> 500');
   expect(list).toContain('PUT http://127.0.0.1:4178/status/404?name=[hidden] -> 404');
   expect(list).toContain('crash for [email]');
+  expect(list.match(/crash for/g), 'the message is not repeated in the stack').toHaveLength(1);
   expect(list).toContain('Unhandled rejection: Error: rejected for [email]');
   expect(list).toContain('Page title: Orders for [email]');
   expect(list).toContain('input[type=text]#field');

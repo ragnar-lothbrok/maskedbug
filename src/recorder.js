@@ -182,7 +182,7 @@ export function createRecorder(win, masker, { slowMs = 3000, keepMinutes = 5, pr
 
   function stackOf(error) {
     if (!error || typeof error.stack !== 'string') return undefined;
-    const frames = error.stack.split('\n').filter((line) => /^\s*at |@/.test(line)).slice(0, 8).map((s) => s.trim());
+    const frames = error.stack.split('\n').filter((line) => /^\s*at |@.*:\d+:\d+$/.test(line)).slice(0, 8).map((s) => s.trim());
     return frames.length ? masker.text(frames.join('\n'), 1500) : undefined;
   }
 

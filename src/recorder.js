@@ -2,7 +2,7 @@ import { isSecretName } from './mask.js';
 
 const CONSOLE = ['log', 'info', 'warn', 'error', 'debug'];
 const LIMITS = { console: 30, error: 20, request: 20, click: 20 };
-const CLICKABLE = 'button,a,summary,label,input,select,textarea,[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[role=switch],[role=option]';
+const CLICKABLE = 'button,a,summary,label,input,select,textarea,[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[role=switch]';
 const TYPED = 'input,textarea,select,[contenteditable]:not([contenteditable=false])';
 
 /** Describe a console argument without running page code (getters are skipped). */
@@ -186,10 +186,10 @@ export function createRecorder(win, masker, { slowMs = 3000, keepMinutes = 5, pr
     return frames.length ? masker.text(frames.join('\n'), 1500) : undefined;
   }
 
-  // Visible text of a control, without anything typed or marked private.
+  // Text inside a control, without anything typed or marked private. The aria-label can
+  // hold something the page does not show, so it is only used when there is no text.
   function labelOf(el) {
     if (el.matches(TYPED)) return '';
-    if (!el.querySelector(privates) && el.getAttribute('aria-label')) return el.getAttribute('aria-label');
     let out = '';
     (function walk(node) {
       for (const child of node.childNodes) {
@@ -197,7 +197,8 @@ export function createRecorder(win, masker, { slowMs = 3000, keepMinutes = 5, pr
         else if (child.nodeType === 1 && !child.matches(`${TYPED},${privates},script,style`)) walk(child);
       }
     })(el);
-    return out.replace(/\s+/g, ' ').trim();
+    out = out.replace(/\s+/g, ' ').trim();
+    return out || (el.querySelector(privates) ? '' : (el.getAttribute('aria-label') || '').trim());
   }
 
   listen(win, 'click', (event) => add(() => {
@@ -212,7 +213,7 @@ export function createRecorder(win, masker, { slowMs = 3000, keepMinutes = 5, pr
     const type = tag === 'input' ? `[type=${el.type}]` : '';
     const id = el.id ? `#${el.id}` : '';
     const label = el.matches(CLICKABLE) ? labelOf(el) : '';
-    return { type: 'click', target: masker.text(`${tag}${type}${id}${label ? ` "${label.slice(0, 400)}"` : ''}`, 120) };
+    return { type: 'click', target: masker.text(`${tag}${type}${id}${label ? ` "${label}"` : ''}`, 120) };
   }));
 
   return {

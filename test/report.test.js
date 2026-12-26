@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createMasker } from '../src/mask.js';
 import { describe, describeArgs } from '../src/recorder.js';
 import { buildReport, toMarkdown, toJSON, githubIssue, GITHUB_URL_LIMIT } from '../src/report.js';
+import { sampleReport } from './sample.js';
 import { zip } from '../src/zip.js';
 
 const masker = createMasker();
@@ -86,4 +87,9 @@ test('console arguments: secrets, getters, cycles and styling', () => {
   assert.ok(!/hunter2|k1/.test(out) && !ran, out);
   assert.equal(describeArgs(['password', 'hunter2']), 'password [hidden]');
   assert.equal(describeArgs(['%cHi', 'color:red', 3]), 'Hi 3');
+});
+
+test('the sample report in the README is what the code produces', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  assert.ok(readme.includes(`\`\`\`\`markdown\n${toMarkdown(sampleReport()).trimEnd()}\n\`\`\`\`\n`));
 });

@@ -2,7 +2,7 @@ import { build } from 'esbuild';
 import { gzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 
-const banner = { js: '/*! MaskedBug 0.1.1 | MIT | github.com/ragnar-lothbrok/maskedbug */' };
+const banner = { js: '/*! MaskedBug 0.1.2 | MIT | github.com/ragnar-lothbrok/maskedbug */' };
 const common = { bundle: true, minify: true, target: 'es2022', charset: 'utf8', banner, legalComments: 'none' };
 await Promise.all([
   build({ ...common, entryPoints: ['src/script.js'], format: 'iife', globalName: 'MaskedBug', outfile: 'dist/maskedbug.min.js' }),

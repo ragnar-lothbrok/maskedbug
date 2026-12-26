@@ -121,6 +121,46 @@ test('masking holds in every output', async ({ page }) => {
   clean(sent, 'callback');
 });
 
+test('clicks record exactly what the README says', async ({ page }) => {
+  await start(page, '{ patterns: [/EMP-\\d+/] }');
+  const targets = await page.evaluate(() => {
+    const cases = [
+      ['<button aria-label="Hidden Name">Edit</button>', 'button "Edit"'],
+      ['<button aria-label="Close panel"><svg></svg></button>', 'button "Close panel"'],
+      ['<button aria-label="Mail jane@example.com, EMP-42, 4111 1111 1111 1111"></button>', 'button "Mail [email], [private], [number]"'],
+      ['<button data-private aria-label="Asha Rao"></button>', '[private element]'],
+      ['<div data-private><button aria-label="Asha Rao"></button></div>', '[private element]'],
+      ['<button aria-label="Open Asha Rao"><i data-private>Asha Rao</i></button>', 'button'],
+      ['<a href="#x" id="l">Orders</a>', 'a#l "Orders"'],
+      ['<summary>More</summary>', 'summary "More"'],
+      ['<label>Paid plan</label>', 'label "Paid plan"'],
+      ['<div role="button">B</div>', 'div "B"'], ['<div role="link">L</div>', 'div "L"'],
+      ['<div role="tab">T</div>', 'div "T"'], ['<div role="menuitem">M</div>', 'div "M"'],
+      ['<div role="checkbox">C</div>', 'div "C"'], ['<div role="switch">S</div>', 'div "S"'],
+      ['<div role="option" aria-label="Chosen value">Chosen value</div>', 'div'],
+      ['<input type="checkbox" aria-label="Asha Rao" value="typed">', 'input[type=checkbox]'],
+      ['<textarea aria-label="Asha Rao">typed</textarea>', 'textarea'],
+      ['<select aria-label="Asha Rao"><option>chosen</option></select>', 'select'],
+      ['<p id="para" aria-label="Asha Rao">Just text</p>', 'p#para'],
+      [`<button>${'word '.repeat(78)}jane.doe.long@example.com</button>`, null],
+    ];
+    const box = document.createElement('div');
+    document.body.append(box);
+    const policy = window.trustedTypes ? trustedTypes.createPolicy('test', { createHTML: (s) => s }) : { createHTML: (s) => s };
+    for (const [html] of cases) {
+      box.innerHTML = policy.createHTML(html);
+      (box.querySelector('[data-private] button') || box.firstElementChild).dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    }
+    // Only the newest 20 clicks are kept, and there is one more case than that.
+    widget.open();
+    const list = [...document.querySelector('[data-maskedbug]').shadowRoot.querySelectorAll('li span')].map((s) => s.textContent);
+    return { got: list.filter((t) => / click: /.test(t)).map((t) => t.replace(/^.* click: /, '')), want: cases.map((c) => c[1]).slice(-20) };
+  });
+  expect(targets.got).toHaveLength(20);
+  expect(targets.got.at(-1)).not.toContain('jane');
+  expect(targets.got.slice(0, -1)).toEqual(targets.want.slice(0, -1));
+});
+
 test('copy puts the preview on the clipboard', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium', 'only Chromium lets a test read the clipboard');
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -172,17 +212,20 @@ test('console, fetch and XMLHttpRequest behave as before', async ({ page }) => {
     abort.abort();
     out.aborted = await aborted;
     let unhandled = 0;
-    addEventListener('unhandledrejection', (e) => { if (e.reason instanceof TypeError) { unhandled++; e.preventDefault(); } });
-    fetch('http://[');
-    await new Promise((r) => setTimeout(r, 100));
+    await new Promise((resolve) => {
+      addEventListener('unhandledrejection', (e) => { if (e.reason instanceof TypeError) { unhandled++; e.preventDefault(); resolve(); } });
+      fetch('http://[');
+    });
+    await new Promise((r) => setTimeout(r, 50)); // time for a wrong second event
     out.unhandled = unhandled;
     const x = new XMLHttpRequest();
     const seen = [];
     x.onload = () => seen.push('load');
-    x.onloadend = () => seen.push('loadend');
     x.open('GET', '/status/418');
-    x.send();
-    await new Promise((r) => setTimeout(r, 150));
+    await new Promise((resolve) => {
+      x.onloadend = () => { seen.push('loadend'); resolve(); };
+      x.send();
+    });
     out.xhr = [x.status, x.responseText, ...seen];
     const sync = new XMLHttpRequest();
     sync.open('GET', '/status/200', false);

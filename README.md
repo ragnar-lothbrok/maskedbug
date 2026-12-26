@@ -39,6 +39,45 @@ The widget makes no network requests itself. Pass `onSubmit` and it adds a Send 
 
 If the callback throws, the reporter is told and keeps the draft. It receives `report` (an object), `json`, `markdown`, `screenshots` (`name`, `width`, `height`, `blob`) and `zip()`, all after masking and removals. Treat a report as untrusted input on your server, as you would any form.
 
+## What a report looks like
+
+An invented example. The shop's own code had logged this line:
+
+```js
+console.warn('Discount failed', { email: 'meera@example.com', card: '4111 1111 1111 1111', items: 3 });
+```
+
+The reporter wrote two sentences, attached a screenshot, and removed a few browser details they did not want to share. This is the Markdown they saved:
+
+````markdown
+# Discount code breaks the basket
+
+I added a discount code and pressed Pay. The total went blank.
+My account is [email].
+
+## Environment
+
+- Page: `https://shop.example/basket?customer=[hidden]&step=[hidden]`
+- Browser: `Firefox 146 on Windows`
+- Window: `1440 x 810`
+
+## What happened before the report (times in UTC)
+
+```text
+09:41:08 click: button#apply "Apply code"
+09:41:09 request: POST https://shop.example/api/discount?code=[hidden]&token=[hidden] -> 500 (412 ms)
+09:41:09 console.warn: Discount failed {email: "[email]", card: "[number]", items: 3}
+09:41:14 click: button#pay "Pay"
+09:41:14 error: TypeError: total is undefined (https://shop.example/basket.js:88:17)
+```
+
+## Screenshots
+
+- screenshot-1.png (1440 x 810), saved separately
+````
+
+JSON has the same content as fields. The zip holds `report.md`, `report.json` and the images.
+
 ## Settings
 
 Use data attributes for automatic start, or `data-manual` and `MaskedBug.init({...})`. There is also an ES module at `dist/maskedbug.esm.js` that exports `init`.
@@ -75,11 +114,19 @@ Kept in memory in the page, for five minutes, and gone when the page closes:
 | Console | `log`, `info`, `warn`, `error` and `debug` text, including the contents of logged objects up to three levels deep | 30 |
 | Errors | Uncaught errors, unhandled rejections and files that failed to load, with up to eight stack lines | 20 |
 | Requests | `fetch` and `XMLHttpRequest` calls that failed or were slow: method, address, status, time. For `fetch`, the time runs until the response headers arrive | 20 |
-| Clicks | Element type, `id`, and the visible label of buttons and links | 20 |
+| Clicks | What was clicked: element type, `id`, and for some controls their text, as described below | 20 |
+
+**Text from clicked controls.** This covers buttons, links, `<summary>`, `<label>`, and elements with the role `button`, `link`, `tab`, `menuitem`, `checkbox` or `switch`.
+
+- The text inside the control is kept, up to about 120 characters. That includes text hidden from sight but present in the page, such as wording for screen readers.
+- If there is no text, as with an icon button, its `aria-label` is kept instead. **An `aria-label` can say something the page does not show, such as a person's name.**
+- Both go through the masking rules, including your own `patterns`. Names are not masked, so put `data-private` on controls that contain one. If only part of a control is private, that part is left out and the `aria-label` is not used.
+- The text of a `<label>` or a custom checkbox can show which choice someone clicked.
+- For form fields, custom dropdown options and anything else, only the element type and `id` are kept.
 
 When the dialog opens it also notes the page address and title, browser name and major version, operating system, screen and window size, language, time zone, and whether the browser is online.
 
-**Not collected:** request or response bodies and headers, cookies, browser storage, typed or selected values, key presses, and query values in page and request addresses (parameter names are kept).
+**Not collected:** request or response bodies and headers, cookies, browser storage, typed values, values chosen in a dropdown, key presses, and query values in page and request addresses (parameter names are kept).
 
 Your own code can still log any of these. If it does, they are treated as console text, and only the masking below stands in the way.
 

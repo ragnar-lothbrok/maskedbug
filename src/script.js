@@ -9,7 +9,8 @@ if (script && !script.hasAttribute('data-manual')) {
   const number = (v) => (v && Number(v) > 0 ? Number(v) : undefined);
   try {
     init({
-      repo: d.repo, label: d.label || undefined, position: d.position, theme: d.theme,
+      repo: d.repo, gitlab: d.gitlab, gitlabHost: d.gitlabHost, issueUrl: d.issueUrl, issueLabel: d.issueLabel,
+      label: d.label || undefined, position: d.position, theme: d.theme,
       patterns: d.mask ? [new RegExp(d.mask, 'i')] : [],
       privateSelector: d.private, slowMs: number(d.slowMs), keepMinutes: number(d.keepMinutes),
     });

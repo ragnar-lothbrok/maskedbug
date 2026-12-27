@@ -1,6 +1,8 @@
 import { h } from './dom.js';
 
 const MAX_SIDE = 2560;
+const MIN_CROP = 16;
+const TOOLS = ['blackout', 'arrow', 'box', 'pen', 'label', 'crop'];
 
 /** Copy any drawable onto a fresh opaque canvas. This also drops photo metadata. */
 export function toCanvas(source, width, height) {
@@ -15,23 +17,41 @@ export function toCanvas(source, width, height) {
   return canvas;
 }
 
-export function drawShape(ctx, { tool, x1, y1, x2, y2 }) {
-  const unit = Math.max(3, Math.round(Math.max(ctx.canvas.width, ctx.canvas.height) / 300));
+/** Whole-pixel rectangle of a two-point shape. */
+function rect({ x1, y1, x2, y2 }) {
   const left = Math.floor(Math.min(x1, x2));
   const top = Math.floor(Math.min(y1, y2));
-  const width = Math.ceil(Math.max(x1, x2)) - left;
-  const height = Math.ceil(Math.max(y1, y2)) - top;
+  return { left, top, width: Math.ceil(Math.max(x1, x2)) - left, height: Math.ceil(Math.max(y1, y2)) - top };
+}
+
+export function drawShape(ctx, shape) {
+  const { tool, x1, y1, x2, y2 } = shape;
+  const unit = Math.max(3, Math.round(Math.max(ctx.canvas.width, ctx.canvas.height) / 300));
+  const { left, top, width, height } = rect(shape);
   ctx.save();
   if (tool === 'blackout') {
     // Whole pixels and solid black: nothing underneath shows through at the edges.
     ctx.fillStyle = '#000';
     ctx.fillRect(left, top, width, height);
-  } else {
+  } else if (tool !== 'crop') {
     ctx.strokeStyle = ctx.fillStyle = '#e5231b';
     ctx.lineWidth = unit;
     ctx.lineJoin = ctx.lineCap = 'round';
     if (tool === 'box') ctx.strokeRect(left, top, width, height);
-    else {
+    else if (tool === 'pen') {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      for (const [x, y] of shape.points) ctx.lineTo(x, y);
+      ctx.stroke();
+    } else if (tool === 'label') {
+      // White edge first, so the words can be read on any background.
+      ctx.font = `600 ${unit * 7}px system-ui, sans-serif`;
+      ctx.textBaseline = 'middle';
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = unit * 1.5;
+      ctx.strokeText(shape.text, x1, y1);
+      ctx.fillText(shape.text, x1, y1);
+    } else {
       const angle = Math.atan2(y2 - y1, x2 - x1);
       const head = Math.min(unit * 5, Math.hypot(x2 - x1, y2 - y1));
       ctx.beginPath();
@@ -47,33 +67,58 @@ export function drawShape(ctx, { tool, x1, y1, x2, y2 }) {
   ctx.restore();
 }
 
-/** Returns a new canvas in which the shapes are part of the pixels. */
+/** The crop that counts is the last one drawn. */
+const cropOf = (shapes) => shapes.filter((s) => s.tool === 'crop').pop();
+
+/** Returns a new canvas in which the shapes are part of the pixels, cut down to the crop if there is one. */
 export function flatten(base, shapes) {
   const out = toCanvas(base, base.width, base.height);
   const ctx = out.getContext('2d');
   for (const shape of shapes) drawShape(ctx, shape);
-  return out;
+  const crop = cropOf(shapes);
+  if (!crop) return out;
+  const { left, top, width, height } = rect(crop);
+  const cut = document.createElement('canvas');
+  cut.width = width;
+  cut.height = height;
+  // Only the kept area is copied, so what was cropped away is not in the saved image.
+  cut.getContext('2d').drawImage(out, left, top, width, height, 0, 0, width, height);
+  return cut;
 }
 
-export function createEditor({ base, onDone, onCancel, announce }) {
+export function createEditor({ base, onDone, onCancel, announce, t, mask }) {
   const shapes = [];
   let tool = 'blackout';
   let draft = null;
   let cursor = null;
-  const canvas = h('canvas', {
-    class: 'stage', tabindex: '0', role: 'application',
-    'aria-label': 'Screenshot. Drag to draw, or use the arrow keys to move the marker, Enter to start a shape and Enter again to finish it.',
-  });
+  const canvas = h('canvas', { class: 'stage', tabindex: '0', role: 'application', 'aria-label': t('canvas') });
   canvas.width = base.width;
   canvas.height = base.height;
   const ctx = canvas.getContext('2d');
+  const words = h('input', { type: 'text', maxlength: '80', autocomplete: 'off' });
+  const wordsRow = h('label', { hidden: true }, t('labelText'), words);
 
   function paint() {
     ctx.drawImage(base, 0, 0);
-    for (const s of shapes) drawShape(ctx, s);
-    if (draft) drawShape(ctx, draft);
+    const all = draft ? [...shapes, draft] : shapes;
+    for (const s of all) drawShape(ctx, s);
+    const crop = cropOf(all);
+    const r = canvas.width / (canvas.getBoundingClientRect().width || canvas.width);
+    if (crop) {
+      // Shown only while editing: the saved image is simply cut to this box.
+      const { left, top, width, height } = rect(crop);
+      ctx.fillStyle = 'rgba(0,0,0,.55)';
+      ctx.fillRect(0, 0, canvas.width, top);
+      ctx.fillRect(0, top + height, canvas.width, canvas.height - top - height);
+      ctx.fillRect(0, top, left, height);
+      ctx.fillRect(left + width, top, canvas.width - left - width, height);
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2 * r;
+      ctx.setLineDash([8 * r, 6 * r]);
+      ctx.strokeRect(left, top, width, height);
+      ctx.setLineDash([]);
+    }
     if (cursor) {
-      const r = canvas.width / (canvas.getBoundingClientRect().width || canvas.width);
       for (const [color, width] of [['#fff', 5], ['#0b57d0', 2]]) {
         ctx.strokeStyle = color;
         ctx.lineWidth = width * r;
@@ -86,10 +131,39 @@ export function createEditor({ base, onDone, onCancel, announce }) {
     undoButton.disabled = !shapes.length;
   }
 
+  function start(x, y) {
+    if (tool !== 'label') {
+      draft = { tool, x1: x, y1: y, x2: x, y2: y, ...(tool === 'pen' && { points: [] }) };
+      return true;
+    }
+    // What the reporter types is masked like the title and description.
+    const text = mask(words.value, 80).trim();
+    if (!text) {
+      announce(t('labelMissing'));
+      words.focus();
+      return false;
+    }
+    shapes.push({ tool, x1: x, y1: y, x2: x, y2: y, text });
+    announce(t('shapeAdded', { tool: t(tool) }));
+    return false;
+  }
+
+  function move(x, y) {
+    draft.x2 = x;
+    draft.y2 = y;
+    if (draft.points) draft.points.push([x, y]);
+  }
+
   function finish() {
-    if (draft && Math.hypot(draft.x2 - draft.x1, draft.y2 - draft.y1) > 3) {
-      shapes.push(draft);
-      announce(`${draft.tool} added`);
+    if (draft) {
+      const { width, height } = rect(draft);
+      const big = draft.tool === 'crop' ? width >= MIN_CROP && height >= MIN_CROP
+        : draft.points ? draft.points.length > 1
+          : Math.hypot(draft.x2 - draft.x1, draft.y2 - draft.y1) > 3;
+      if (big) {
+        shapes.push(draft);
+        announce(t('shapeAdded', { tool: t(draft.tool) }));
+      }
     }
     draft = null;
     paint();
@@ -102,15 +176,15 @@ export function createEditor({ base, onDone, onCancel, announce }) {
   };
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button) return;
-    canvas.setPointerCapture(e.pointerId);
     cursor = null;
     const p = at(e);
-    draft = { tool, x1: p.x, y1: p.y, x2: p.x, y2: p.y };
+    if (start(p.x, p.y)) canvas.setPointerCapture(e.pointerId);
+    else { e.preventDefault(); paint(); }
   });
   canvas.addEventListener('pointermove', (e) => {
     if (!draft || cursor) return;
     const p = at(e);
-    draft.x2 = p.x; draft.y2 = p.y;
+    move(p.x, p.y);
     paint();
   });
   canvas.addEventListener('pointerup', () => { if (!cursor) finish(); });
@@ -118,42 +192,46 @@ export function createEditor({ base, onDone, onCancel, announce }) {
   canvas.addEventListener('blur', () => { cursor = null; draft = null; paint(); });
   canvas.addEventListener('keydown', (e) => {
     const step = Math.round(canvas.width / (e.shiftKey ? 12 : 60));
-    const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-    if (!move && e.key !== 'Enter' && e.key !== ' ' && !(e.key === 'Escape' && draft)) return;
+    const by = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    if (!by && e.key !== 'Enter' && e.key !== ' ' && !(e.key === 'Escape' && draft)) return;
     e.preventDefault();
-    if (e.key === 'Escape') { draft = null; announce('Shape cancelled'); paint(); return; }
+    if (e.key === 'Escape') { draft = null; announce(t('shapeCancelled')); paint(); return; }
     cursor ||= { x: Math.round(canvas.width / 2), y: Math.round(canvas.height / 2) };
-    if (move) {
-      cursor.x = Math.min(canvas.width, Math.max(0, cursor.x + move[0]));
-      cursor.y = Math.min(canvas.height, Math.max(0, cursor.y + move[1]));
-      if (draft) { draft.x2 = cursor.x; draft.y2 = cursor.y; }
-      announce(`${Math.round(cursor.x / canvas.width * 100)}% across, ${Math.round(cursor.y / canvas.height * 100)}% down`);
-    } else if (draft) { finish(); return; } else {
-      draft = { tool, x1: cursor.x, y1: cursor.y, x2: cursor.x, y2: cursor.y };
-      announce(`${tool} started. Move with the arrow keys, then press Enter.`);
+    if (by) {
+      cursor.x = Math.min(canvas.width, Math.max(0, cursor.x + by[0]));
+      cursor.y = Math.min(canvas.height, Math.max(0, cursor.y + by[1]));
+      if (draft) move(cursor.x, cursor.y);
+      announce(t('position', { x: Math.round(cursor.x / canvas.width * 100), y: Math.round(cursor.y / canvas.height * 100) }));
+    } else if (draft) { finish(); return; } else if (start(cursor.x, cursor.y)) {
+      announce(t('shapeStarted', { tool: t(tool) }));
     }
     paint();
   });
 
-  const tools = [['blackout', 'Black out'], ['arrow', 'Arrow'], ['box', 'Box']].map(([name, label]) =>
+  const tools = TOOLS.map((name) =>
     h('button', {
       type: 'button', 'aria-pressed': String(name === tool), onclick() {
         tool = name;
+        draft = null;
         for (const b of tools) b.setAttribute('aria-pressed', String(b === this));
+        wordsRow.hidden = name !== 'label';
+        if (name === 'label') words.focus();
+        paint();
       },
-    }, label));
-  const undoButton = h('button', { type: 'button', onclick() { shapes.pop(); announce('Last shape removed'); paint(); if (this.disabled) canvas.focus(); } }, 'Undo');
+    }, t(name)));
+  const undoButton = h('button', { type: 'button', onclick() { shapes.pop(); announce(t('shapeRemoved')); paint(); if (this.disabled) canvas.focus(); } }, t('undo'));
   paint();
 
   return {
     focusTarget: tools[0],
     element: h('div', { class: 'editor' },
-      h('p', { class: 'hint' }, 'Cover anything private with Black out before you continue. It replaces those pixels for good.'),
-      h('div', { class: 'row', role: 'group', 'aria-label': 'Drawing tools' }, ...tools, undoButton),
+      h('p', { class: 'hint' }, t('editHint')),
+      h('div', { class: 'row', role: 'group', 'aria-label': t('tools') }, ...tools, undoButton),
+      wordsRow,
       h('div', { class: 'stage-wrap' }, canvas),
       h('div', { class: 'row end' },
-        h('button', { type: 'button', onclick: onCancel }, 'Discard image'),
-        h('button', { type: 'button', class: 'primary', onclick: () => onDone(flatten(base, shapes)) }, 'Use this image'))),
+        h('button', { type: 'button', onclick: onCancel }, t('discard')),
+        h('button', { type: 'button', class: 'primary', onclick: () => onDone(flatten(base, shapes)) }, t('useImage')))),
   };
 }
 

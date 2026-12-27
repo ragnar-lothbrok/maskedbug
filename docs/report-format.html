@@ -25,6 +25,7 @@
 <tr><td><code>description</code></td><td>string</td><td>What the reporter typed, at most about 4,000 characters. May be empty.</td></tr>
 <tr><td><code>created</code></td><td>string</td><td>When the dialog was opened, as a UTC timestamp.</td></tr>
 <tr><td><code>environment</code></td><td>object</td><td>Label and value pairs. The possible labels are Page, Page title, Browser, Screen, Window, Language, Time zone and Online. The reporter can remove any of them.</td></tr>
+<tr><td><code>context</code></td><td>object</td><td>Details the site added through its <a href="reference.html#context"><code>context</code></a> setting, as label and text pairs. Present only when there are any. Added in version 0.2.</td></tr>
 <tr><td><code>events</code></td><td>array</td><td>What was recorded, oldest first. Four kinds, below.</td></tr>
 <tr><td><code>screenshots</code></td><td>array</td><td><code>name</code>, <code>width</code> and <code>height</code> of each image. The images travel beside the report.</td></tr>
 </table></div>
@@ -121,18 +122,18 @@ My account is [email].
 <h2 id="outputs">Where each output goes</h2>
 <div class="scroll" tabindex="0"><table>
 <tr><th>Output</th><th>Content</th></tr>
-<tr><td>Copy text</td><td>Exactly what the preview box shows: Markdown, JSON or the GitHub issue text.</td></tr>
+<tr><td>Copy text</td><td>Exactly what the preview box shows: Markdown, JSON or the issue text.</td></tr>
 <tr><td>Save Markdown, Save JSON</td><td>One file, named <code>bug-report-</code> and the time.</td></tr>
 <tr><td>Save zip</td><td><code>report.md</code>, <code>report.json</code> and each screenshot as a PNG.</td></tr>
-<tr><td>GitHub issue</td><td>A link to the new-issue page of the configured repository with title and body filled in. Nothing is posted until the visitor submits it there. The link is kept under 7,500 characters: the oldest events are dropped first and the visitor is told how many. Images cannot travel in a link.</td></tr>
+<tr><td>Issue link</td><td>A link to the new-issue page of the configured GitHub, GitLab or other tracker project with title and body filled in. Nothing is posted until the visitor submits it there. The link is kept under 7,500 characters: the oldest events are dropped first and the visitor is told how many. Images cannot travel in a link.</td></tr>
 <tr><td><code>onSubmit</code></td><td>The report as an object, JSON and Markdown, plus the images. See the <a href="reference.html#onsubmit">reference</a>.</td></tr>
 </table></div>
 
 <h2 id="changes">If the format changes</h2>
-<p>The intent is that new optional fields can be added to <code>maskedbug/1</code>, and that removing or renaming a field changes the name to <code>maskedbug/2</code>. Check <code>format</code> before you parse a report.</p>
+<p>Version 0.2 added the optional <code>context</code> field. The intent is that new optional fields can be added to <code>maskedbug/1</code>, and that removing or renaming a field changes the name to <code>maskedbug/2</code>. Check <code>format</code> before you parse a report.</p>
 
 </main>
-<footer>MaskedBug is open source under the MIT licence. These pages describe version 0.1.</footer>
+<footer>MaskedBug is open source under the MIT licence. These pages describe version 0.2.</footer>
 </div>
 </body>
 </html>

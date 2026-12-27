@@ -1,3 +1,5 @@
+import { isSecretName } from './mask.js';
+
 export const GITHUB_URL_LIMIT = 7500;
 
 const clock = (time) => new Date(time).toISOString().slice(11, 19);
@@ -13,9 +15,9 @@ export function formatEvent(e) {
 }
 
 /** Everything that leaves the widget is built here, and masked here once more. */
-export function buildReport({ title, description, environment = [], events = [], screenshots = [], created = Date.now() }, masker) {
+export function buildReport({ title, description, environment = [], context = [], events = [], screenshots = [], created = Date.now() }, masker) {
   const mask = (v, limit) => (typeof v === 'string' ? masker.text(v, limit) : v);
-  return {
+  const report = {
     format: 'maskedbug/1',
     title: mask(title || '', 200).replace(/\s+/g, ' ').trim() || 'Bug report',
     description: mask(description || '', 4000).trim(),
@@ -27,6 +29,29 @@ export function buildReport({ title, description, environment = [], events = [],
     })),
     screenshots: screenshots.map(({ name, width, height }) => ({ name, width, height })),
   };
+  // Only present when the site supplied something, so older readers see no change.
+  if (context.length) report.context = Object.fromEntries(context.map(([key, value]) => [mask(String(key), 60), mask(String(value), 400)]));
+  return report;
+}
+
+/**
+ * Details the site adds itself, such as an app version: an object, or a function that returns one.
+ * Only text, numbers and true/false are kept, and all of it is masked.
+ */
+export function readContext(source, masker) {
+  try {
+    const value = typeof source === 'function' ? source() : source;
+    if (!value || typeof value !== 'object') return [];
+    return Object.keys(value).slice(0, 20).flatMap((key) => {
+      const item = value[key];
+      if (!['string', 'number', 'boolean'].includes(typeof item)) return [];
+      const name = masker.text(key, 40);
+      return name.trim() ? [[name, isSecretName(key) ? '[hidden]' : masker.text(String(item), 300)]] : [];
+    });
+  } catch {
+    // A site's mistake here must not stop someone reporting a bug.
+    return [];
+  }
 }
 
 export function toMarkdown(report, { omitted = 0 } = {}) {
@@ -34,9 +59,11 @@ export function toMarkdown(report, { omitted = 0 } = {}) {
   const lines = [`# ${report.title}`, '', report.description || '_No description given._', ''];
   const env = Object.entries(report.environment);
   if (env.length) lines.push('## Environment', '', ...env.map(([k, v]) => `- ${k}: ${code(v)}`), '');
+  const context = Object.entries(report.context || {});
+  if (context.length) lines.push('## Details from the site', '', ...context.map(([k, v]) => `- ${k.replace(/\s+/g, ' ')}: ${code(v)}`), '');
   if (report.events.length || omitted) {
     lines.push('## What happened before the report (times in UTC)', '');
-    if (omitted) lines.push(`_${omitted} earlier ${omitted === 1 ? 'entry was' : 'entries were'} left out to fit GitHub's link limit._`, '');
+    if (omitted) lines.push(`_${omitted} earlier ${omitted === 1 ? 'entry was' : 'entries were'} left out to fit the link limit._`, '');
     if (report.events.length) {
       const log = report.events.map(formatEvent).join('\n');
       const longest = Math.max(2, ...(log.match(/`+/g) || []).map((run) => run.length));
@@ -56,14 +83,43 @@ export function isRepo(repo) {
   return /^[\w-]+\/[\w.-]+$/.test(repo || '');
 }
 
+function httpsAddress(value, what) {
+  let url;
+  try { url = new URL(value); } catch { url = null; }
+  if (!url || url.protocol !== 'https:' || url.username || url.search || url.hash) throw new Error(`MaskedBug: ${what} must be an https:// address`);
+  return url;
+}
+
+/** Where prefilled issues go: GitHub, GitLab, or any tracker that takes a title and body in a link. */
+export function createTracker({ repo, gitlab, gitlabHost, issueUrl, issueLabel } = {}) {
+  const given = [repo, gitlab, issueUrl].filter(Boolean);
+  if (!given.length) return null;
+  if (given.length > 1) throw new Error('MaskedBug: set only one of repo, gitlab and issueUrl');
+  if (repo) {
+    if (!isRepo(repo)) throw new Error('MaskedBug: repo must look like "owner/name"');
+    return { name: 'GitHub', place: `github.com/${repo}`, link: (title, body) => `https://github.com/${repo}/issues/new?title=${title}&body=${body}` };
+  }
+  if (gitlab) {
+    if (!/^[\w.-]+(\/[\w.-]+)+$/.test(gitlab) || /(^|\/)\.+(\/|$)/.test(gitlab)) throw new Error('MaskedBug: gitlab must look like "group/project"');
+    const host = httpsAddress(gitlabHost || 'https://gitlab.com', 'gitlabHost');
+    const base = host.origin + host.pathname.replace(/\/+$/, '');
+    return { name: 'GitLab', place: `${base.slice(8)}/${gitlab}`, link: (title, body) => `${base}/${gitlab}/-/issues/new?issue%5Btitle%5D=${title}&issue%5Bdescription%5D=${body}` };
+  }
+  const template = String(issueUrl);
+  const [address, query = ''] = template.split('?');
+  if (!query.includes('{body}') || /\{(title|body)\}/.test(address) || template.includes('#')) throw new Error('MaskedBug: issueUrl needs {body} after the "?", for example https://tracker.example/new?title={title}&body={body}');
+  const url = httpsAddress(address, 'issueUrl');
+  const name = String(issueLabel || url.hostname).slice(0, 40);
+  return { name, place: url.hostname, link: (title, body) => template.replace(/\{(title|body)\}/g, (whole, part) => (part === 'title' ? title : body)) };
+}
+
 /** A prefilled "new issue" link. Drops the oldest entries first when it is too long. */
-export function githubIssue(report, repo, limit = GITHUB_URL_LIMIT) {
-  if (!isRepo(repo)) throw new Error('MaskedBug: repo must look like "owner/name"');
+export function issueLink(report, tracker, limit = GITHUB_URL_LIMIT) {
   // encodeURIComponent throws on half of an emoji.
   const enc = (s) => encodeURIComponent(s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD'));
   const make = (r, omitted) => {
     const body = toMarkdown(r, { omitted }).split('\n').slice(2).join('\n');
-    return { url: `https://github.com/${repo}/issues/new?title=${enc(r.title)}&body=${enc(body)}`, title: r.title, body, omitted, shortened: false };
+    return { url: tracker.link(enc(r.title), enc(body)), title: r.title, body, omitted, shortened: false };
   };
   let result = make(report, 0);
   for (let n = 1; result.url.length > limit && n <= report.events.length; n++) {
@@ -71,12 +127,17 @@ export function githubIssue(report, repo, limit = GITHUB_URL_LIMIT) {
   }
   const chars = [...report.description];
   let keep = chars.length;
-  let environment = report.environment;
-  while (result.url.length > limit && (keep > 0 || Object.keys(environment).length)) {
+  let extras = { environment: report.environment, context: report.context };
+  while (result.url.length > limit && (keep > 0 || extras.environment)) {
     if (keep > 0) keep = keep < 20 ? 0 : Math.floor(keep * 0.8);
-    else environment = {};
-    result = make({ ...report, environment, events: [], description: `${chars.slice(0, keep).join('')}… (shortened)` }, report.events.length);
+    else extras = {};
+    result = make({ ...report, environment: {}, context: undefined, ...extras, events: [], description: `${chars.slice(0, keep).join('')}… (shortened)` }, report.events.length);
     result.shortened = true;
   }
   return result;
+}
+
+export function githubIssue(report, repo, limit) {
+  if (!isRepo(repo)) throw new Error('MaskedBug: repo must look like "owner/name"');
+  return issueLink(report, createTracker({ repo }), limit);
 }

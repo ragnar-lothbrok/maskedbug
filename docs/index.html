@@ -30,9 +30,10 @@
 <li><strong>Recent history, already filled in</strong>Console messages, uncaught errors, failed or slow requests and clicks from the last five minutes.</li>
 <li><strong>Masking by default</strong>Email addresses, tokens, passwords, long ids and long numbers are replaced before anything is stored.</li>
 <li><strong>Review before sharing</strong>The visitor sees the exact text and can remove any line.</li>
-<li><strong>Screenshots with real blackouts</strong>Capture the screen or attach an image, then draw arrows, boxes and blackouts. Blackouts replace the pixels.</li>
-<li><strong>Several ways out</strong>Copy, save as Markdown, JSON or zip, open a prefilled GitHub issue, or hand the report to your own code.</li>
-<li><strong>Light on the page</strong>One file of about 30 KB with no dependencies, in a shadow root, usable with keyboard and screen reader.</li>
+<li><strong>Screenshots with real blackouts</strong>Capture the screen or attach an image, then use six tools: black out, arrow, box, pen, text and crop. Blackouts replace the pixels, and cropped-away parts are not saved.</li>
+<li><strong>Several ways out</strong>Copy, save as Markdown, JSON or zip, open a prefilled issue on GitHub, GitLab or another tracker, or hand the report to your own code.</li>
+<li><strong>Fits your site</strong>Add your own details, such as the app version, and replace any text in the dialog with your own wording or language.</li>
+<li><strong>Light on the page</strong>One file of about 36 KB with no dependencies, in a shadow root, usable with keyboard and screen reader.</li>
 </ul>
 
 <h2>How the parts fit</h2>
@@ -41,7 +42,7 @@
 <li><strong>Masker</strong><br>Every piece of text passes through it before it is kept in memory.</li>
 <li><strong>Dialog</strong><br>Shows a fixed snapshot. The visitor writes, removes lines and adds screenshots.</li>
 <li><strong>Report builder</strong><br>Builds one report object and masks it once more.</li>
-<li><strong>Exports</strong><br>Markdown, JSON, zip, clipboard, GitHub link, or your <code>onSubmit</code>.</li>
+<li><strong>Exports</strong><br>Markdown, JSON, zip, clipboard, an issue link, or your <code>onSubmit</code>.</li>
 </ol>
 <p>All of this runs in the visitor’s browser. The widget makes no network requests of its own. Removing it with <code>destroy()</code> puts the page’s original functions back.</p>
 
@@ -52,6 +53,7 @@
 <tr><td>Errors</td><td>Uncaught errors, unhandled rejections and files that failed to load, with up to eight stack lines</td><td>20</td></tr>
 <tr><td>Requests</td><td>Calls that failed or were slow: method, address without query values, status, time</td><td>20</td></tr>
 <tr><td>Clicks</td><td>Element type, <code>id</code>, and for buttons, links and similar controls their text</td><td>20</td></tr>
+<tr><td>Site details</td><td>Only what the site itself passes in through <code>context</code>, such as an app version</td><td>20</td></tr>
 <tr><td>Environment</td><td>Page address and title, browser and system, screen and window size, language, time zone, online or not</td><td></td></tr>
 </table></div>
 <p><strong>Never read:</strong> request and response bodies and headers, cookies, browser storage, typed values, values chosen in a dropdown, and key presses.</p>
@@ -90,13 +92,13 @@ It prints the size of the two files in <code>dist</code>.</li>
 <p>Download the three test browsers once, then run everything:</p>
 <pre tabindex="0"><code>npx playwright install chromium firefox webkit
 npm test</code></pre>
-<p><code>npm test</code> builds, runs the unit tests, which end with <code>fail 0</code>, and then the browser tests, which end with a line such as <code>34 passed</code>. Two browser tests are skipped outside Chromium. The browser tests start and stop their own server.</p>
+<p><code>npm test</code> builds, runs the unit tests, which end with <code>fail 0</code>, and then the browser tests, which end with a line such as <code>76 passed</code>. Two browser tests are skipped outside Chromium. The browser tests start and stop their own server.</p>
 <h3>Stop it</h3>
 <p>Press Ctrl+C in the terminal where the server is running. Nothing else is left running, and nothing is stored outside the project folder except the test browsers that Playwright downloaded.</p>
 </section>
 
 </main>
-<footer>MaskedBug is open source under the MIT licence. These pages describe version 0.1.</footer>
+<footer>MaskedBug is open source under the MIT licence. These pages describe version 0.2.</footer>
 </div>
 </body>
 </html>

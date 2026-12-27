@@ -36,7 +36,7 @@ li button{flex:none;min-height:30px;padding:3px 10px;font-size:13px}
 .shots{display:flex;flex-wrap:wrap;gap:12px}
 .shots div{display:grid;gap:6px}
 .shots canvas{width:160px;height:100px;object-fit:contain;background:var(--fill);border:1px solid var(--line);border-radius:8px}
-.editor{display:grid;gap:12px}
+.editor{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 .stage-wrap{background:var(--fill);border:1px solid var(--line);border-radius:8px;padding:6px;text-align:center}
 .stage{display:block;margin:auto;max-width:100%;max-height:55dvh;touch-action:none;cursor:crosshair}
 .status{min-height:1.4em;font-size:14px}

@@ -1,14 +1,15 @@
 import { createMasker } from './mask.js';
 import { createRecorder } from './recorder.js';
 import { createWidget } from './widget.js';
-import { isRepo } from './report.js';
+import { createTracker } from './report.js';
 
 const KEY = Symbol.for('maskedbug');
 
 /** Start recording and add the button. Calling it again returns the running instance. */
 export function init(options = {}) {
   if (window[KEY]) return window[KEY];
-  if (options.repo && !isRepo(options.repo)) throw new Error('MaskedBug: repo must look like "owner/name"');
+  // Throws on a wrong setting, before anything on the page is touched.
+  const tracker = createTracker({ repo: options.repo, gitlab: options.gitlab, gitlabHost: options.gitlabHost, issueUrl: options.issueUrl, issueLabel: options.issueLabel });
   if (options.privateSelector) document.querySelector(options.privateSelector); // throws early on a bad selector
 
   const masker = createMasker({ patterns: options.patterns });
@@ -20,7 +21,7 @@ export function init(options = {}) {
     slowMs: options.slowMs, keepMinutes: options.keepMinutes, privateSelector: options.privateSelector,
     ignore: (el) => el === host,
   });
-  const widget = createWidget({ masker, recorder, options, host });
+  const widget = createWidget({ masker, recorder, options, host, tracker });
 
   // Recording starts right away; the button waits for the body.
   const mount = () => document.body.append(host);

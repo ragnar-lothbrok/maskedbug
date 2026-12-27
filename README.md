@@ -4,7 +4,7 @@ A "Report a bug" button for your website. It masks private-looking data, shows t
 
 **[Try the demo](https://ragnar-lothbrok.github.io/maskedbug/)** · [Run it locally](#run-it-locally) · [Documentation](docs/index.html) · [Contributing](CONTRIBUTING.md)
 
-Someone hits a problem, presses the button, and gets a report with recent errors, failed requests and clicks already filled in. They can remove any line, black out parts of a screenshot, then copy the report, save it, open a prefilled GitHub issue, or send it to an address you choose.
+Someone hits a problem, presses the button, and gets a report with recent errors, failed requests and clicks already filled in. They can remove any line, black out parts of a screenshot, then copy the report, save it, open a prefilled issue on GitHub, GitLab or another tracker, or send it to an address you choose.
 
 ## Who it is for
 
@@ -18,8 +18,9 @@ It is not a triage inbox, and it does not record video or replay sessions.
 - Keeps the last five minutes of console messages, uncaught errors, failed or slow requests and clicks, in memory only.
 - Masks email addresses, tokens, passwords, long ids and long numbers before anything is stored. You can add your own patterns and mark elements as private.
 - Shows the reporter the exact text that will be shared. They can remove any line.
-- Screenshots through the browser's own capture prompt or an attached image, with arrows, boxes and blackouts. Blackouts replace the pixels.
-- Exports as Markdown, JSON or a zip, copies to the clipboard, or opens a prefilled GitHub issue. An optional callback hands the report to your own code.
+- Screenshots through the browser's own capture prompt or an attached image, with six tools: black out, arrow, box, pen, text and crop. Blackouts replace the pixels, and cropped-away parts are not saved.
+- Exports as Markdown, JSON or a zip, copies to the clipboard, or opens a prefilled issue on GitHub, GitLab or any tracker that takes a title and body in a link. An optional callback hands the report to your own code.
+- Your site can add its own details, such as the app version, and replace any text in the dialog with its own wording or language.
 - One file with no dependencies. It runs in a shadow root, works with the keyboard and screen readers, and puts the page's `console`, `fetch` and `XMLHttpRequest` back when removed.
 
 ## Requirements
@@ -75,7 +76,7 @@ npx playwright install chromium firefox webkit
 npm test
 ```
 
-`npm test` builds, runs the unit tests, which end with `fail 0`, and then the browser tests, which end with a line such as `34 passed`. Two browser tests are skipped outside Chromium. The browser tests start and stop their own server.
+`npm test` builds, runs the unit tests, which end with `fail 0`, and then the browser tests, which end with a line such as `76 passed`. Two browser tests are skipped outside Chromium. The browser tests start and stop their own server.
 
 **Stop it.** Press Ctrl+C in the terminal where the server is running. Nothing else is left running, and nothing is stored outside the project folder except the test browsers that Playwright downloaded.
 
@@ -89,7 +90,7 @@ Download [`dist/maskedbug.min.js`](dist/maskedbug.min.js), put it on your site, 
 
 `data-repo` turns on the "GitHub issue" button. Leave it out if you do not want that.
 
-The file is about 30 KB, or 13 KB gzipped, with no dependencies.
+The file is about 36 KB, or 15 KB gzipped, with no dependencies.
 
 ### Send reports to your own endpoint
 
@@ -158,6 +159,10 @@ Use data attributes for automatic start, or `data-manual` and `MaskedBug.init({.
 | `init` option | Data attribute | Default | What it does |
 | --- | --- | --- | --- |
 | `repo` | `data-repo` | none | `owner/name` for GitHub issues |
+| `gitlab` | `data-gitlab` | none | `group/project` for GitLab issues |
+| `gitlabHost` | `data-gitlab-host` | `https://gitlab.com` | Address of your own GitLab, starting with `https://` |
+| `issueUrl` | `data-issue-url` | none | Link template for any other tracker, with `{title}` and `{body}` |
+| `issueLabel` | `data-issue-label` | the tracker's host name | Name shown on the button for `issueUrl` |
 | `patterns` | `data-mask` (one regex, ignores case) | none | More text to mask: a regex, a string regex, or `{ pattern, replace }` |
 | `privateSelector` | `data-private` | none | CSS selector for private elements, on top of `[data-private]` |
 | `label` | `data-label` | Report a bug | Button and dialog text |
@@ -167,8 +172,48 @@ Use data attributes for automatic start, or `data-manual` and `MaskedBug.init({.
 | `keepMinutes` | `data-keep-minutes` | 5 | How long entries are kept |
 | `button` | | `true` | `false` hides the button, so you can call `open()` from your own |
 | `onSubmit`, `submitLabel` | | none, Send | Your own delivery |
+| `context` | | none | Details your site adds to each report: an object, or a function that returns one |
+| `text` | | English | Your own wording for any text in the dialog |
 
 `init` returns `{ open, close, destroy }`. Calling it again returns the same instance. `destroy()` removes the widget and puts back the original `console`, `fetch` and `XMLHttpRequest`. If another script wrapped one of them later, that wrapper is left in place and MaskedBug's part only passes calls through.
+
+### Issue trackers
+
+Set one of `repo`, `gitlab` or `issueUrl`. Setting more than one is refused.
+
+```html
+<script src="/maskedbug.min.js" data-gitlab="your-group/your-project"></script>
+```
+
+For a GitLab that you host, add `data-gitlab-host="https://git.example.org"`. For any other tracker that accepts a title and body in a link, such as Gitea or Forgejo, give the link with two placeholders:
+
+```html
+<script src="/maskedbug.min.js"
+  data-issue-url="https://tracker.example/your-name/your-repo/issues/new?title={title}&body={body}"
+  data-issue-label="Our tracker"></script>
+```
+
+The address must start with `https://` and have `{body}` after the `?`. The reporter sees the exact issue text first, and nothing is posted until they submit it on the tracker. Long reports lose their oldest entries so that the link stays under 7,500 characters.
+
+### Details from your site
+
+```js
+MaskedBug.init({
+  context: () => ({ 'App version': '2.4.1', build: 981, plan: 'trial' }),
+});
+```
+
+The function runs each time the dialog opens. Each entry is shown to the reporter as its own line, which they can remove, and ends up under "Details from the site" in the report. Only text, numbers and true or false are kept, at most 20 entries of about 300 characters. Values are masked like everything else, and entries with names such as `token` or `password` are hidden. Do not put anything here that identifies the visitor unless they would expect it. If the function throws or returns a promise, nothing is added.
+
+### Your own wording
+
+```js
+MaskedBug.init({
+  text: { button: 'Fehler melden', title: 'Titel', sent: 'Gesendet. Danke.' },
+});
+```
+
+Every text in the dialog and the screenshot editor has a name, and the [reference](docs/reference.html#text) lists them all with their English defaults. Texts you leave out stay in English. Some contain a placeholder such as `{tracker}` or `{n}`, which you keep in your version. A name that does not exist is ignored with a console warning. No translations are bundled. The report itself, its headings and the `[email]`-style marks stay in English, so that reports look the same to whoever reads them.
 
 ### Mark something as private
 
@@ -212,16 +257,38 @@ Masking runs when something is recorded, so the original is not kept, and again 
 ## Limits
 
 - **Masking uses patterns and can miss things.** Names, street addresses, short codes and unusual formats will get through. It also hides harmless things, such as a long order number. The review step is there for this reason, so please do not switch to sending reports without it.
-- **Pictures are not masked.** The reporter has to black out private parts. Blackouts replace the pixels in the saved image, and the original is dropped.
+- **Pictures are not masked.** The reporter has to black out or crop away private parts. Blackouts replace the pixels in the saved image, cropping removes what is outside the box, and the original is dropped. Text the reporter adds to a picture is masked before it is drawn.
 - **Screen capture depends on the browser.** It needs HTTPS and is missing on most phones. Attaching an image works everywhere.
-- **GitHub links are short.** Long reports lose their oldest entries first, and the dialog says how many. Images cannot be put in a link. Issues in a public repo are public.
+- **Issue links are short.** Long reports lose their oldest entries first, and the dialog says how many. Images cannot be put in a link. Issues in a public project are public. The GitLab link follows GitLab's documented format but has not been tried against a live GitLab.
 - DevTools shows MaskedBug as the source line of console messages while it is running. Adding its file to the ignore list fixes that.
 - Work done inside web workers and iframes is not recorded.
 - Nothing survives a page reload, so a bug that navigates away loses its history.
 - There is no session replay or video.
-- The interface is in English only.
+- The built-in text is English. You can replace it with `text`, but no translations are bundled.
 
 A `Content-Security-Policy` needs only to allow the script itself: no inline styles, HTML strings or remote files are used.
+
+## Decisions made for the owner to confirm
+
+These were chosen on the cautious side while building version 0.2. Each is easy to change.
+
+| Decision | What was chosen | The alternative |
+| --- | --- | --- |
+| Languages | No translations are bundled. Sites supply their own wording through `text`. | Ship reviewed translations in the file, which needs a native speaker for each language |
+| Report language | Report headings, environment labels and marks such as `[email]` stay in English whatever `text` says | Let `text` change the report too |
+| Wrong name in `text` | Ignored, with a console warning | Refuse to start |
+| Which trackers | GitHub and GitLab by name, and a link template for everything else | Name more trackers, such as Gitea or Forgejo |
+| How many trackers | One per page. Setting two is refused. | Let the reporter choose between several |
+| Tracker addresses | `https://` only | Also allow `http://` for trackers on an internal network |
+| GitLab link | `/-/issues/new` with `issue[title]` and `issue[description]`, which older GitLab versions also accept | The newer `/-/work_items/new` address |
+| Link length | 7,500 characters for every tracker, the limit already used for GitHub | A limit per tracker |
+| Site details | Text, numbers and true or false only; 20 entries; about 300 characters each; names that look secret are hidden; the reporter can remove each one | Allow nested data, or make some entries impossible to remove |
+| Report format | Site details go in a new optional `context` field, and the format name stays `maskedbug/1` | Rename the format to `maskedbug/2` |
+| Text on screenshots | Masked like other typed text, 80 characters at most, one colour and size | Leave it unmasked, or offer colours and sizes |
+| Crop | The last crop drawn is the one used; boxes under 16 pixels are ignored | Several crops, or no lower limit |
+| Version | `0.2.0`, not tagged or published | Another number |
+
+**Not built: history that survives a page reload.** It would keep masked entries in the browser's session storage. Today nothing is stored anywhere, and the README and docs say so. That promise is the owner's to change.
 
 ## Compared with other tools
 
@@ -259,8 +326,9 @@ The tests check masking in each output, that wrapped functions behave as before 
 | --- | --- |
 | `src/mask.js` | The masking rules |
 | `src/recorder.js` | Wrapping of `console`, `fetch` and `XMLHttpRequest`, error and click listeners |
-| `src/report.js` | Builds the report, Markdown, JSON and the GitHub link |
+| `src/report.js` | Builds the report, Markdown, JSON and the issue links, and reads site details |
 | `src/widget.js`, `src/editor.js`, `src/styles.js` | The dialog, the screenshot editor and their styles |
+| `src/strings.js` | Every text the dialog shows, with its name |
 | `src/zip.js`, `src/environment.js`, `src/dom.js` | Zip writer, browser details, a small element helper |
 | `src/index.js`, `src/script.js` | `init`, and the script-tag entry that reads data attributes |
 | `dist/` | The built files you put on a site |
@@ -272,7 +340,7 @@ The tests check masking in each output, that wrapped functions behave as before 
 ### What the tests stand in for
 
 - **Screen capture.** The browser's own "choose what to share" prompt cannot be driven by a test, so the tests replace it with a made-up video stream. Try "Capture screen" by hand after changing that code.
-- **GitHub.** No issue is ever opened. The tests check the link that would be opened.
+- **GitHub, GitLab and other trackers.** No issue is ever opened and no tracker is contacted. The tests check the link that would be opened.
 - **Your endpoint.** `onSubmit` is called with a test function. `serve.mjs` is only a local file server with a few fixed test responses, not something to deploy.
 - **Clipboard.** Reading the clipboard back is checked in Chromium only, because the other browsers do not let a test do that.
 

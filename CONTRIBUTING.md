@@ -51,8 +51,9 @@ There is no lint or type-check step.
 
 - `src/mask.js` holds every masking rule. `src/recorder.js` collects events and passes all text through the masker before keeping it.
 - `src/report.js` turns a snapshot into the report object, Markdown, JSON and the GitHub link. It masks once more.
-- `src/widget.js` is the dialog, `src/editor.js` the screenshot editor, `src/styles.js` the CSS.
+- `src/widget.js` is the dialog, `src/editor.js` the screenshot editor, `src/styles.js` the CSS, and `src/strings.js` every text they show. New text for the dialog goes there with a name, never straight into the code, and gets a row in the table in `docs/reference.html`.
 - `src/index.js` exports `init`. `src/script.js` is the script-tag entry that reads data attributes.
+- `test/widget.spec.js` and `test/features.spec.js` are the browser tests, with shared helpers in `test/helpers.js`.
 - `test/fixture.html` is the page the browser tests load. `test/sample.js` is the example report shown in the README and docs.
 - `docs/` is a static site with no build step. `docs/report.schema.json` describes the report format.
 

@@ -31,6 +31,10 @@
 <div class="scroll" tabindex="0" role="region" aria-label="Settings table"><table class="wide">
 <tr><th><code>init</code> option</th><th>Data attribute</th><th>Type</th><th>Default</th><th>What it does</th></tr>
 <tr><td><code>repo</code></td><td><code>data-repo</code></td><td>string</td><td>none</td><td><code>owner/name</code>. Adds the GitHub issue option. Anything else throws.</td></tr>
+<tr><td><code>gitlab</code></td><td><code>data-gitlab</code></td><td>string</td><td>none</td><td><code>group/project</code>, with as many subgroups as needed. Adds the GitLab issue option.</td></tr>
+<tr><td><code>gitlabHost</code></td><td><code>data-gitlab-host</code></td><td>string</td><td><code>https://gitlab.com</code></td><td>Address of a GitLab you host. Must start with <code>https://</code>.</td></tr>
+<tr><td><code>issueUrl</code></td><td><code>data-issue-url</code></td><td>string</td><td>none</td><td>Link template for any other tracker. See <a href="#trackers">Issue trackers</a>.</td></tr>
+<tr><td><code>issueLabel</code></td><td><code>data-issue-label</code></td><td>string</td><td>the host name</td><td>Name of the tracker on the button, for <code>issueUrl</code>. At most 40 characters.</td></tr>
 <tr><td><code>patterns</code></td><td><code>data-mask</code></td><td>array</td><td>none</td><td>Extra text to mask. Each entry is a regular expression, a string holding one, or <code>{ pattern, replace }</code>. Matches become <code>[private]</code> unless <code>replace</code> is given. <code>data-mask</code> takes one expression and ignores case.</td></tr>
 <tr><td><code>privateSelector</code></td><td><code>data-private</code> on the script</td><td>string</td><td>none</td><td>CSS selector for private elements, on top of elements that carry <code>data-private</code> themselves.</td></tr>
 <tr><td><code>label</code></td><td><code>data-label</code></td><td>string</td><td>Report a bug</td><td>Text of the button and the dialog heading.</td></tr>
@@ -41,6 +45,8 @@
 <tr><td><code>button</code></td><td></td><td>boolean</td><td><code>true</code></td><td><code>false</code> hides the button. Call <code>open()</code> from your own.</td></tr>
 <tr><td><code>onSubmit</code></td><td></td><td>function</td><td>none</td><td>Adds a Send button and receives the finished report. See below.</td></tr>
 <tr><td><code>submitLabel</code></td><td></td><td>string</td><td>Send</td><td>Text of that button.</td></tr>
+<tr><td><code>context</code></td><td></td><td>object or function</td><td>none</td><td>Details your site adds to each report. See <a href="#context">Details from your site</a>.</td></tr>
+<tr><td><code>text</code></td><td></td><td>object</td><td>English</td><td>Your own wording. See <a href="#text">Your own wording</a>.</td></tr>
 </table></div>
 <p>When the script tag starts the widget, a wrong setting is reported with <code>console.error</code> and the widget does not start. The page carries on.</p>
 
@@ -75,6 +81,111 @@
 });</code></pre>
 <p>The endpoint is yours to build. Treat what arrives as untrusted input, as you would any form.</p>
 
+<h2 id="trackers">Issue trackers</h2>
+<p>Set one of <code>repo</code>, <code>gitlab</code> or <code>issueUrl</code>. Setting more than one is refused. The dialog then offers an issue option: the first press shows the exact title and body, the second opens the tracker’s new-issue page in a new tab with both filled in. Nothing is posted until the visitor submits it there.</p>
+<div class="scroll" tabindex="0"><table>
+<tr><th>Setting</th><th>Link that is opened</th></tr>
+<tr><td><code>repo: 'owner/name'</code></td><td><code>https://github.com/owner/name/issues/new?title=…&amp;body=…</code></td></tr>
+<tr><td><code>gitlab: 'group/project'</code></td><td><code>https://gitlab.com/group/project/-/issues/new?issue[title]=…&amp;issue[description]=…</code>, or the same on <code>gitlabHost</code></td></tr>
+<tr><td><code>issueUrl</code></td><td>Your template, with <code>{title}</code> and <code>{body}</code> replaced</td></tr>
+</table></div>
+<p>A template for Gitea or Forgejo, both of which accept <code>title</code> and <code>body</code> on their new-issue page:</p>
+<pre tabindex="0"><code>&lt;script src=&quot;/maskedbug.min.js&quot;
+  data-issue-url=&quot;https://tracker.example/your-name/your-repo/issues/new?title={title}&amp;body={body}&quot;
+  data-issue-label=&quot;Our tracker&quot;&gt;&lt;/script&gt;</code></pre>
+<p>Rules for <code>issueUrl</code>: it starts with <code>https://</code>, <code>{body}</code> comes after the <code>?</code>, and it has no <code>#</code> part. <code>{title}</code> is optional. Other parameters, such as a label, are passed through unchanged.</p>
+<p>Every link is kept under 7,500 characters. The oldest events are dropped first and the visitor is told how many. The GitLab link follows GitLab’s documented format and has not been tried against a live GitLab.</p>
+
+<h2 id="context">Details from your site</h2>
+<pre tabindex="0"><code>MaskedBug.init({
+  context: () =&gt; ({ 'App version': '2.4.1', build: 981, plan: 'trial' }),
+});</code></pre>
+<p><code>context</code> is an object, or a function that returns one. The function runs each time the dialog opens, so it can read the current state of your app.</p>
+<ul>
+<li>Only text, numbers and true or false are kept. Anything else is skipped.</li>
+<li>At most 20 entries. Names are cut at about 40 characters and values at about 300.</li>
+<li>Values go through the masking rules. Entries whose name looks secret, such as <code>token</code> or <code>password</code>, are shown as <code>[hidden]</code>.</li>
+<li>Each entry is a line in the dialog that the visitor can remove.</li>
+<li>If the function throws, or returns a promise, nothing is added and the dialog opens as usual.</li>
+</ul>
+<p>In the report they appear under “Details from the site” in Markdown and as the <code>context</code> field in JSON. See <a href="report-format.html">Report format</a>.</p>
+
+<h2 id="text">Your own wording</h2>
+<pre tabindex="0"><code>MaskedBug.init({
+  text: { button: 'Fehler melden', title: 'Titel', sent: 'Gesendet. Danke.' },
+});</code></pre>
+<p>Give any of the names below with your own text. The rest stay in English. Parts in curly brackets are filled in by the widget, so keep them in your version. A name that does not exist, or a value that is not text, is ignored with a console warning. Your text is always shown as plain text, never as HTML.</p>
+<p><code>label</code> and <code>submitLabel</code> still work and win over <code>text.button</code> and <code>text.send</code>. No translations are bundled. The report itself, with its headings and marks such as <code>[email]</code>, stays in English.</p>
+<div class="scroll" tabindex="0"><table>
+<tr><th>Name</th><th>English default</th></tr>
+<tr><td><code>button</code></td><td>Report a bug</td></tr>
+<tr><td><code>close</code></td><td>Close</td></tr>
+<tr><td><code>title</code></td><td>Title</td></tr>
+<tr><td><code>description</code></td><td>What went wrong?</td></tr>
+<tr><td><code>screenshots</code></td><td>Screenshots</td></tr>
+<tr><td><code>screenshotsHint</code></td><td>A screenshot shows everything that is visible. Text masking does not apply to pictures, so black out private parts yourself.</td></tr>
+<tr><td><code>capture</code></td><td>Capture screen</td></tr>
+<tr><td><code>attach</code></td><td>Attach image</td></tr>
+<tr><td><code>details</code></td><td>Collected details</td></tr>
+<tr><td><code>detailsHint</code></td><td>Emails, tokens and long numbers are masked by pattern, which can miss things. Remove anything you do not want to share.</td></tr>
+<tr><td><code>restore</code></td><td>Restore removed</td></tr>
+<tr><td><code>remove</code></td><td>Remove</td></tr>
+<tr><td><code>removeItem</code></td><td>Remove {item}</td></tr>
+<tr><td><code>removed</code></td><td>Removed</td></tr>
+<tr><td><code>nothing</code></td><td>Nothing collected.</td></tr>
+<tr><td><code>preview</code></td><td>Exactly what will be shared</td></tr>
+<tr><td><code>previewText</code></td><td>Exact report text</td></tr>
+<tr><td><code>markdown</code></td><td>Markdown</td></tr>
+<tr><td><code>json</code></td><td>JSON</td></tr>
+<tr><td><code>shotsInZip</code></td><td>Screenshots above are included in the zip.</td></tr>
+<tr><td><code>shotsInZipAndSend</code></td><td>Screenshots above are included in the zip and when you send.</td></tr>
+<tr><td><code>send</code></td><td>Send</td></tr>
+<tr><td><code>copy</code></td><td>Copy text</td></tr>
+<tr><td><code>saveMarkdown</code></td><td>Save Markdown</td></tr>
+<tr><td><code>saveJson</code></td><td>Save JSON</td></tr>
+<tr><td><code>saveZip</code></td><td>Save zip</td></tr>
+<tr><td><code>issueOption</code></td><td>{tracker} issue</td></tr>
+<tr><td><code>issueButton</code></td><td>{tracker} issue…</td></tr>
+<tr><td><code>issueContinue</code></td><td>Continue to {tracker}</td></tr>
+<tr><td><code>issueCheck</code></td><td>Check the issue text above, then continue to {tracker}.</td></tr>
+<tr><td><code>issueOpened</code></td><td>{tracker} opened in a new tab. Nothing is posted until you submit it there.</td></tr>
+<tr><td><code>issuePublic</code></td><td>This goes to {place}. Anyone who can see that project can read the issue once you submit it there.</td></tr>
+<tr><td><code>issueOmitted</code></td><td>Older entries that do not fit in the link: {n}. Copy or save the full report to include them.</td></tr>
+<tr><td><code>issueShortened</code></td><td>Your description was shortened too.</td></tr>
+<tr><td><code>issueImages</code></td><td>Images cannot travel in a link: save the zip, then drag the images into the issue.</td></tr>
+<tr><td><code>saved</code></td><td>Saved to your downloads.</td></tr>
+<tr><td><code>saveFailed</code></td><td>The file could not be saved.</td></tr>
+<tr><td><code>copied</code></td><td>Copied.</td></tr>
+<tr><td><code>copyBlocked</code></td><td>Copying is blocked here. The text is selected, so you can copy it by hand.</td></tr>
+<tr><td><code>sending</code></td><td>Sending…</td></tr>
+<tr><td><code>sent</code></td><td>Sent. Thank you.</td></tr>
+<tr><td><code>sendFailed</code></td><td>Sending failed. Your report is still here, and you can save or copy it.</td></tr>
+<tr><td><code>captureDenied</code></td><td>Screen capture was cancelled or is not allowed here. You can attach an image instead.</td></tr>
+<tr><td><code>captureFailed</code></td><td>Screen capture did not work. You can attach an image instead.</td></tr>
+<tr><td><code>imageUnreadable</code></td><td>That file could not be read as an image.</td></tr>
+<tr><td><code>imageUnsaved</code></td><td>That image could not be saved.</td></tr>
+<tr><td><code>editTitle</code></td><td>Edit screenshot</td></tr>
+<tr><td><code>editHint</code></td><td>Cover anything private with Black out before you continue. It replaces those pixels for good. Crop cuts away everything outside the box.</td></tr>
+<tr><td><code>tools</code></td><td>Drawing tools</td></tr>
+<tr><td><code>blackout</code></td><td>Black out</td></tr>
+<tr><td><code>arrow</code></td><td>Arrow</td></tr>
+<tr><td><code>box</code></td><td>Box</td></tr>
+<tr><td><code>pen</code></td><td>Pen</td></tr>
+<tr><td><code>label</code></td><td>Text</td></tr>
+<tr><td><code>crop</code></td><td>Crop</td></tr>
+<tr><td><code>undo</code></td><td>Undo</td></tr>
+<tr><td><code>labelText</code></td><td>Text to place</td></tr>
+<tr><td><code>labelMissing</code></td><td>Type the text first, then choose where it goes.</td></tr>
+<tr><td><code>canvas</code></td><td>Screenshot. Drag to draw, or use the arrow keys to move the marker, Enter to start a shape and Enter again to finish it.</td></tr>
+<tr><td><code>shapeAdded</code></td><td>{tool} added</td></tr>
+<tr><td><code>shapeStarted</code></td><td>{tool} started. Move with the arrow keys, then press Enter.</td></tr>
+<tr><td><code>shapeCancelled</code></td><td>Shape cancelled</td></tr>
+<tr><td><code>shapeRemoved</code></td><td>Last shape removed</td></tr>
+<tr><td><code>position</code></td><td>{x}% across, {y}% down</td></tr>
+<tr><td><code>discard</code></td><td>Discard image</td></tr>
+<tr><td><code>useImage</code></td><td>Use this image</td></tr>
+</table></div>
+
 <h2 id="private">Marking things private</h2>
 <pre tabindex="0"><code>&lt;div data-private&gt;Account details&lt;/div&gt;</code></pre>
 <p>A click on or inside such an element is recorded only as <code>[private element]</code>. If only part of a button is private, that part is left out of its recorded text. This does not hide the element in screenshots, and it does not affect text your own code logs.</p>
@@ -92,13 +203,13 @@
 <tr><td>Runs of nine or more digits, with or without spaces and dashes: cards, phone numbers, account numbers. Dates are left alone.</td><td><code>[number]</code></td></tr>
 <tr><td>Your own <code>patterns</code></td><td><code>[private]</code> or your <code>replace</code> text</td></tr>
 </table></div>
-<p>Text longer than 4,000 characters is cut at a word boundary before masking, and each entry is limited to about 1,000 characters afterwards. Masking runs when something is recorded, so the original is never stored, and again when a report is built. What the visitor types into the title and description is masked the same way.</p>
+<p>Text longer than 4,000 characters is cut at a word boundary before masking, and each entry is limited to about 1,000 characters afterwards. Masking runs when something is recorded, so the original is never stored, and again when a report is built. What the visitor types into the title and description is masked the same way, and so is text they place on a screenshot.</p>
 
 <h2 id="csp">Content Security Policy</h2>
 <p>Allow the script file itself. Nothing else is needed: MaskedBug uses no inline styles, no HTML strings and no remote files.</p>
 
 </main>
-<footer>MaskedBug is open source under the MIT licence. These pages describe version 0.1.</footer>
+<footer>MaskedBug is open source under the MIT licence. These pages describe version 0.2.</footer>
 </div>
 </body>
 </html>

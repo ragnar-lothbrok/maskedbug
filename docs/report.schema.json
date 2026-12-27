@@ -16,6 +16,11 @@
       "description": "Page and browser details the reporter did not remove. Keys are labels such as \"Page\", \"Browser\" and \"Window\".",
       "additionalProperties": { "type": "string" }
     },
+    "context": {
+      "type": "object",
+      "description": "Details the site added through its `context` setting, such as an app version. Present only when there are any. Values are always text.",
+      "additionalProperties": { "type": "string" }
+    },
     "events": {
       "type": "array",
       "description": "What was recorded before the report, oldest first, without the entries the reporter removed.",

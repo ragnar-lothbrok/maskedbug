@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { createMasker } from '../src/mask.js';
 import { buildReport } from '../src/report.js';
+import { TEXT } from '../src/strings.js';
 import { sampleReport } from './sample.js';
 import { check } from './schema.js';
 
@@ -27,6 +28,10 @@ test('reports fit the published schema', () => {
     screenshots: [{ name: 'screenshot-1.png', width: 2, height: 1, blob: null, canvas: null }],
   }, createMasker());
   assert.deepEqual(check(schema, JSON.parse(JSON.stringify(every))), []);
+  const withDetails = buildReport({ context: [['App version', '2.4.1']] }, createMasker());
+  assert.deepEqual(withDetails.context, { 'App version': '2.4.1' });
+  assert.deepEqual(check(schema, JSON.parse(JSON.stringify(withDetails))), []);
+  assert.equal(check(schema, { ...JSON.parse(JSON.stringify(withDetails)), context: { build: 981 } }).length, 1);
 });
 
 test('the schema rejects what it should', () => {
@@ -52,7 +57,7 @@ test('every option and data attribute in the code is documented', () => {
   ]);
   const attributes = [...new Set([...read('src/script.js').matchAll(/\bd\.(\w+)/g)].map((m) => m[1]))]
     .map((name) => `data-${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`);
-  assert.ok(options.size >= 11 && attributes.length >= 8, 'the source still looks the way this test expects');
+  assert.ok(options.size >= 17 && attributes.length >= 12, 'the source still looks the way this test expects');
   for (const [name, text] of [['README.md', read('README.md')], ['docs/reference.html', read('docs/reference.html')]]) {
     for (const option of options) assert.match(text, new RegExp(`<code>${option}</code>|\`${option}\``), `${name} does not mention the ${option} option`);
     for (const attribute of [...attributes, 'data-manual', 'data-private']) assert.ok(text.includes(attribute), `${name} does not mention ${attribute}`);
@@ -93,4 +98,17 @@ test('README and docs give the same commands for running it locally', () => {
   const port = read('serve.mjs').match(/\|\| (\d+);/)[1];
   for (const text of [section, part]) assert.ok(text.includes(`http://127.0.0.1:${port}/`), `the default port is ${port}`);
   assert.ok(page.includes('href="#run-locally"') && readme.includes('](#run-it-locally)'));
+});
+
+test('every replaceable text is listed in the reference with its default', () => {
+  const page = read('docs/reference.html');
+  const escape = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  for (const [key, value] of Object.entries(TEXT)) assert.ok(page.includes(`<tr><td><code>${key}</code></td><td>${escape(value)}</td></tr>`), `docs/reference.html is missing or out of date for text.${key}`);
+  assert.equal((page.match(/<tr><td><code>\w+<\/code><\/td><td>[^<]*<\/td><\/tr>/g) || []).length, Object.keys(TEXT).length, 'no leftover rows');
+});
+
+test('the docs name every screenshot tool', () => {
+  const tools = JSON.parse(read('src/editor.js').match(/const TOOLS = (\[.*?\]);/)[1].replaceAll("'", '"'));
+  assert.equal(tools.length, 6);
+  for (const name of ['README.md', 'docs/index.html']) for (const tool of tools) assert.ok(read(name).toLowerCase().includes(TEXT[tool].toLowerCase()), `${name} does not mention ${TEXT[tool]}`);
 });

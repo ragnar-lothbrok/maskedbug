@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createMasker } from '../src/mask.js';
 import { describe, describeArgs } from '../src/recorder.js';
-import { buildReport, toMarkdown, toJSON, githubIssue, GITHUB_URL_LIMIT } from '../src/report.js';
+import { buildReport, readContext, createTracker, issueLink, toMarkdown, toJSON, githubIssue, GITHUB_URL_LIMIT } from '../src/report.js';
+import { TEXT, createText } from '../src/strings.js';
 import { sampleReport } from './sample.js';
 import { zip } from '../src/zip.js';
 
@@ -98,4 +99,78 @@ test('the built files are plain ASCII, so pages in any encoding show them correc
   for (const name of ['maskedbug.min.js', 'maskedbug.esm.js']) {
     assert.doesNotMatch(readFileSync(new URL(`../dist/${name}`, import.meta.url), 'latin1'), /[^\x00-\x7f]/, name);
   }
+});
+
+test('site details: only simple values, masked, with secret names hidden', () => {
+  const source = { version: '2.4.1', build: 981, beta: false, apiToken: 'abc', owner: 'jane@example.com', list: [1], when: new Date(0), nothing: null, fn() {}, '': 'x' };
+  assert.deepEqual(readContext(() => source, masker), [['version', '2.4.1'], ['build', '981'], ['beta', 'false'], ['apiToken', '[hidden]'], ['owner', '[email]']]);
+  assert.deepEqual(readContext(source, masker).length, 5);
+  for (const bad of [null, 'text', 5, () => { throw new Error('x'); }, () => 'text', async () => ({ a: 1 })]) assert.deepEqual(readContext(bad, masker), []);
+  assert.equal(readContext(Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`k${i}`, i])), masker).length, 20);
+  assert.equal(readContext({ long: 'word '.repeat(200) }, masker)[0][1].length, 301);
+});
+
+test('site details reach every output, masked again, and are left out when empty', () => {
+  const r = sample({ context: [['Customer', leak], [leak, 'x']] });
+  for (const out of [toMarkdown(r), toJSON(r), decodeURIComponent(githubIssue(r, 'a/b').url)]) {
+    assert.match(out, /Customer/);
+    for (const p of PRIVATE) assert.ok(!out.includes(p), `leaks ${p}`);
+  }
+  assert.match(toMarkdown(r), /## Details from the site\n\n- Customer: `/);
+  assert.ok(!('context' in sample()));
+  assert.doesNotMatch(toMarkdown(sample()), /Details from the site/);
+});
+
+test('trackers: GitLab and a link template build the right address', () => {
+  const r = sample();
+  const lab = issueLink(r, createTracker({ gitlab: 'team/sub/shop' }));
+  assert.ok(lab.url.startsWith('https://gitlab.com/team/sub/shop/-/issues/new?issue%5Btitle%5D='));
+  assert.equal(new URL(lab.url).searchParams.get('issue[description]'), lab.body);
+  assert.equal(createTracker({ gitlab: 'a/b', gitlabHost: 'https://git.example.org/gl/' }).place, 'git.example.org/gl/a/b');
+  const own = createTracker({ issueUrl: 'https://tracker.example/new?body={body}&title={title}&x=$&' });
+  assert.equal(own.name, 'tracker.example');
+  const link = issueLink(r, own);
+  assert.equal(new URL(link.url).searchParams.get('body'), link.body);
+  assert.equal(new URL(link.url).searchParams.get('x'), '$');
+  for (const p of PRIVATE) assert.ok(!decodeURIComponent(link.url + lab.url).includes(p));
+  assert.equal(createTracker({}), null);
+});
+
+test('trackers: a long report still fits, whatever the tracker', () => {
+  const events = Array.from({ length: 90 }, (_, i) => ({ id: i, time: T, type: 'console', level: 'log', message: `entry-${i} ${'é "x" '.repeat(20)}` }));
+  for (const tracker of [createTracker({ gitlab: 'a/b' }), createTracker({ issueUrl: 'https://t.example/n?b={body}' })]) {
+    const issue = issueLink(sample({ events, context: [['k', 'v']] }), tracker);
+    assert.ok(issue.url.length <= GITHUB_URL_LIMIT && issue.omitted > 0);
+    assert.match(issue.body, /entry-89/);
+    const huge = issueLink(sample({ description: 'word '.repeat(3000), context: Array.from({ length: 20 }, (_, i) => [`key${i}`, 'v'.repeat(300)]) }), tracker);
+    assert.ok(huge.url.length <= GITHUB_URL_LIMIT && huge.shortened, String(huge.url.length));
+  }
+});
+
+test('trackers: wrong settings are refused', () => {
+  const bad = [
+    { repo: 'a/b', gitlab: 'a/b' }, { repo: 'a/b', issueUrl: 'https://t.example/?b={body}' }, { repo: 'nope' }, { gitlab: 'one' }, { gitlab: '/a/b' }, { gitlab: 'a/../b' }, { gitlab: 'a/b?x=1' },
+    { gitlab: 'a/b', gitlabHost: 'http://git.example.org' }, { gitlab: 'a/b', gitlabHost: 'git.example.org' }, { gitlab: 'a/b', gitlabHost: 'https://git.example.org/?x=1' },
+    { issueUrl: 'http://t.example/n?b={body}' }, { issueUrl: 'javascript:alert(1)//?{body}' }, { issueUrl: 'data:text/html,x?{body}' }, { issueUrl: 'https://t.example/n?title={title}' },
+    { issueUrl: 'https://t.example/{body}?a=1' }, { issueUrl: 'https://t.example/n?b={body}#frag' }, { issueUrl: '//t.example/n?b={body}' }, { issueUrl: 'https://u:p@t.example/n?b={body}' },
+  ];
+  for (const options of bad) assert.throws(() => createTracker(options), /^Error: MaskedBug: /, JSON.stringify(options));
+});
+
+test('own wording: replacements, placeholders and wrong keys', () => {
+  const warned = [];
+  const warn = console.warn;
+  console.warn = (m) => warned.push(m);
+  try {
+    const t = createText({ sent: 'Danke', issueOmitted: '{n} fehlen', shapeAdded: 'fertig', nonsense: 'x', close: 5, toString: 'y' });
+    assert.equal(t('sent'), 'Danke');
+    assert.equal(t('issueOmitted', { n: 3 }), '3 fehlen');
+    assert.equal(t('shapeAdded', { tool: 'Pen' }), 'fertig');
+    assert.equal(t('close'), 'Close');
+    assert.equal(t('issuePublic', { place: '$& {tracker}' }), TEXT.issuePublic.replace('{place}', () => '$& {tracker}'));
+    assert.equal(warned.length, 3);
+    assert.equal(createText()('copy'), 'Copy text');
+    assert.equal(createText(null)('copy'), 'Copy text');
+  } finally { console.warn = warn; }
+  for (const [key, value] of Object.entries(TEXT)) assert.ok(typeof value === 'string' && value.trim() && /^[a-zA-Z]+$/.test(key), key);
 });

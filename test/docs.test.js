@@ -1,0 +1,79 @@
+// Keeps the documentation honest: these fail when the docs and the code drift apart.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { createMasker } from '../src/mask.js';
+import { buildReport } from '../src/report.js';
+import { sampleReport } from './sample.js';
+import { check } from './schema.js';
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const schema = JSON.parse(read('docs/report.schema.json'));
+const pages = readdirSync(new URL('../docs', import.meta.url)).filter((name) => name.endsWith('.html'));
+
+test('reports fit the published schema', () => {
+  assert.deepEqual(check(schema, JSON.parse(JSON.stringify(sampleReport()))), []);
+  const T = Date.UTC(2026, 0, 2);
+  const every = buildReport({
+    title: '', description: '', created: T, environment: [['Online', 'yes']],
+    events: [
+      { id: 1, time: T, type: 'console', level: 'debug', message: 'm' },
+      { id: 2, time: T, type: 'error', message: 'm', stack: 'at a' },
+      { id: 3, time: T, type: 'error', message: 'm', stack: undefined },
+      { id: 4, time: T, type: 'request', method: 'GET', url: 'https://a.test/', status: 404, ms: 3 },
+      ...['failed', 'aborted', 'timed out', 'opaque'].map((status, i) => ({ id: 5 + i, time: T, type: 'request', method: 'GET', url: 'https://a.test/', status, ms: 3 })),
+      { id: 9, time: T, type: 'click', target: 'button' },
+    ],
+    screenshots: [{ name: 'screenshot-1.png', width: 2, height: 1, blob: null, canvas: null }],
+  }, createMasker());
+  assert.deepEqual(check(schema, JSON.parse(JSON.stringify(every))), []);
+});
+
+test('the schema rejects what it should', () => {
+  const report = JSON.parse(JSON.stringify(sampleReport()));
+  assert.equal(check(schema, { ...report, format: 'other/1' }).length, 1);
+  assert.equal(check(schema, { ...report, extra: 1 }).length, 1);
+  assert.equal(check(schema, { ...report, events: [{ time: 'x', type: 'click' }] }).length, 1);
+  assert.equal(check(schema, { ...report, events: [{ ...report.events[1], status: 'odd' }] }).length, 1);
+});
+
+test('the schema names every status and console level the recorder can produce', () => {
+  const recorder = read('src/recorder.js');
+  const levels = JSON.parse(recorder.match(/const CONSOLE = (\[.*?\]);/)[1].replaceAll("'", '"'));
+  assert.deepEqual(schema.properties.events.items.oneOf[0].properties.level.enum, levels);
+  const words = new Set([...recorder.matchAll(/'(failed|aborted|timed out|opaque)'/g)].map((m) => m[1]));
+  assert.deepEqual([...words].sort(), [...schema.properties.events.items.oneOf[2].properties.status.oneOf[1].enum].sort());
+});
+
+test('every option and data attribute in the code is documented', () => {
+  const options = new Set([
+    ...[...read('src/index.js').matchAll(/options\.(\w+)/g)].map((m) => m[1]),
+    ...read('src/widget.js').match(/const \{([^}]+)\} = options;/)[1].split(',').map((part) => part.split('=')[0].trim()),
+  ]);
+  const attributes = [...new Set([...read('src/script.js').matchAll(/\bd\.(\w+)/g)].map((m) => m[1]))]
+    .map((name) => `data-${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`);
+  assert.ok(options.size >= 11 && attributes.length >= 8, 'the source still looks the way this test expects');
+  for (const [name, text] of [['README.md', read('README.md')], ['docs/reference.html', read('docs/reference.html')]]) {
+    for (const option of options) assert.match(text, new RegExp(`<code>${option}</code>|\`${option}\``), `${name} does not mention the ${option} option`);
+    for (const attribute of [...attributes, 'data-manual', 'data-private']) assert.ok(text.includes(attribute), `${name} does not mention ${attribute}`);
+  }
+});
+
+test('docs pages are self-contained and their links lead somewhere', () => {
+  assert.ok(pages.includes('index.html') && pages.length >= 3);
+  for (const page of pages) {
+    const html = read(`docs/${page}`);
+    assert.doesNotMatch(html, /<script|<iframe|@import|url\(|<link[^>]+href="(https?:)?\/\//i, `${page} loads something from outside`);
+    for (const [, link] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+      if (/^(https:\/\/|#)/.test(link)) continue;
+      assert.ok(existsSync(new URL(`../docs/${link.split('#')[0]}`, import.meta.url)), `${page} links to missing ${link}`);
+    }
+    assert.match(html, /<meta name="viewport"/);
+  }
+});
+
+test('the docs say the same size and version as the build', () => {
+  const kb = Math.round(readFileSync(new URL('../dist/maskedbug.min.js', import.meta.url)).length / 1000);
+  for (const name of ['README.md', 'docs/index.html']) assert.ok(read(name).includes(`about ${kb} KB`), `${name} should say about ${kb} KB`);
+  assert.ok(read('dist/maskedbug.min.js').startsWith(`/*! MaskedBug ${JSON.parse(read('package.json')).version} `));
+});

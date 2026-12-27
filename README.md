@@ -2,9 +2,30 @@
 
 A "Report a bug" button for your website. It masks private-looking data, shows the reporter everything before it is shared, and needs no server.
 
-**[Try the demo](https://ragnar-lothbrok.github.io/maskedbug/)**
+**[Try the demo](https://ragnar-lothbrok.github.io/maskedbug/)** · [Documentation](docs/index.html) · [Contributing](CONTRIBUTING.md)
 
 Someone hits a problem, presses the button, and gets a report with recent errors, failed requests and clicks already filled in. They can remove any line, black out parts of a screenshot, then copy the report, save it, open a prefilled GitHub issue, or send it to an address you choose.
+
+## Who it is for
+
+- Small sites, documentation sites and open source projects that want useful bug reports from visitors without running a backend or paying for a hosted service.
+- Teams that cannot send visitor data to a third party. Nothing leaves the browser unless the visitor saves, copies or sends it.
+
+It is not a triage inbox, and it does not record video or replay sessions.
+
+## Features
+
+- Keeps the last five minutes of console messages, uncaught errors, failed or slow requests and clicks, in memory only.
+- Masks email addresses, tokens, passwords, long ids and long numbers before anything is stored. You can add your own patterns and mark elements as private.
+- Shows the reporter the exact text that will be shared. They can remove any line.
+- Screenshots through the browser's own capture prompt or an attached image, with arrows, boxes and blackouts. Blackouts replace the pixels.
+- Exports as Markdown, JSON or a zip, copies to the clipboard, or opens a prefilled GitHub issue. An optional callback hands the report to your own code.
+- One file with no dependencies. It runs in a shadow root, works with the keyboard and screen readers, and puts the page's `console`, `fetch` and `XMLHttpRequest` back when removed.
+
+## Requirements
+
+- **To use it:** a current version of Chrome, Edge, Firefox or Safari. Screen capture also needs HTTPS and a desktop browser. No server, account or build step.
+- **To work on it:** Node.js 24 and npm. The tests have only been run on Node 24.
 
 ## Quick start
 
@@ -160,16 +181,55 @@ Masking by default is not new, and neither is working without a server. What Mas
 
 If you need a triage inbox, video or replay, use one of those.
 
+## Documentation
+
+The [`docs`](docs/index.html) folder holds a small static site: an overview, a reference for the embed snippet, settings and JavaScript API, and the report format with a [JSON Schema](docs/report.schema.json). MaskedBug has no HTTP API, so there is no API specification beyond that.
+
 ## Development
 
 ```bash
 npm ci
-npx playwright install
-npm test        # builds, then runs unit tests and browser tests
-npm run serve   # demo at http://127.0.0.1:4178
+npx playwright install chromium firefox webkit
+npm test
 ```
 
-The browser tests run in Chromium, Firefox and WebKit. They check masking in each output, that wrapped functions behave as before and are restored, and that blackouts change the exported pixels. `dist` is committed, and CI fails if it does not match the source.
+`npm test` builds `dist`, then runs both suites. To run the parts on their own:
+
+```bash
+npm run build          # writes dist/ and prints the sizes
+npm run test:unit      # masking, report, zip and docs checks, in Node
+npm run test:browser   # the widget in Chromium, Firefox and WebKit
+npm run serve          # demo at http://127.0.0.1:4178, docs at /docs/
+```
+
+Set `PORT` to use another port, for the demo server and for the browser tests: `PORT=4310 npm run test:browser`.
+
+There is no separate lint or type-check step. The code is plain JavaScript.
+
+The tests check masking in each output, that wrapped functions behave as before and are restored, that blackouts change the exported pixels, and that the documentation matches the code. `dist` is committed, and CI fails if it does not match the source. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to propose a change.
+
+### Project layout
+
+| Path | What is in it |
+| --- | --- |
+| `src/mask.js` | The masking rules |
+| `src/recorder.js` | Wrapping of `console`, `fetch` and `XMLHttpRequest`, error and click listeners |
+| `src/report.js` | Builds the report, Markdown, JSON and the GitHub link |
+| `src/widget.js`, `src/editor.js`, `src/styles.js` | The dialog, the screenshot editor and their styles |
+| `src/zip.js`, `src/environment.js`, `src/dom.js` | Zip writer, browser details, a small element helper |
+| `src/index.js`, `src/script.js` | `init`, and the script-tag entry that reads data attributes |
+| `dist/` | The built files you put on a site |
+| `index.html` | The demo page that GitHub Pages serves |
+| `docs/` | The documentation site |
+| `test/` | Unit tests (`*.test.js`), browser tests (`*.spec.js`) and their fixtures |
+| `build.mjs`, `serve.mjs` | The build script and the local server for the demo and tests |
+
+### What the tests stand in for
+
+- **Screen capture.** The browser's own "choose what to share" prompt cannot be driven by a test, so the tests replace it with a made-up video stream. Try "Capture screen" by hand after changing that code.
+- **GitHub.** No issue is ever opened. The tests check the link that would be opened.
+- **Your endpoint.** `onSubmit` is called with a test function. `serve.mjs` is only a local file server with a few fixed test responses, not something to deploy.
+- **Clipboard.** Reading the clipboard back is checked in Chromium only, because the other browsers do not let a test do that.
 
 ## Licence
 

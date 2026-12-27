@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MaskedBug: overview</title>
+<meta name="description" content="What MaskedBug is, who it is for, what it collects and how the parts fit together.">
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header><a class="brand" href="index.html"><img src="../icon.svg" alt="">MaskedBug docs</a><nav aria-label="Documentation"><a href="index.html" aria-current="page">Overview</a><a href="reference.html">Reference</a><a href="report-format.html">Report format</a><a href="../index.html">Live demo</a><a href="https://github.com/ragnar-lothbrok/maskedbug">Source</a></nav></header>
+<main>
+
+<h1>A bug report button with no server behind it</h1>
+<p class="lead">MaskedBug adds a “Report a bug” button to a website with one script tag. It keeps the last few minutes of errors, failed requests and clicks in the page, masks private-looking data, and shows the visitor the whole report so they can remove lines before sharing it.</p>
+<p><a href="../index.html">Try the live demo</a> · <a href="reference.html">Add it to your site</a> · <a href="report-format.html">See a finished report</a></p>
+
+<h2>Who it is for</h2>
+<ul>
+<li><strong>Small sites, documentation sites and open source projects</strong> that want useful bug reports from visitors without running a backend or paying for a hosted service.</li>
+<li><strong>Teams that cannot send visitor data to a third party.</strong> Nothing leaves the browser unless the visitor saves, copies or sends it.</li>
+<li><strong>Visitors</strong>, who get to read exactly what they are about to share.</li>
+</ul>
+<p>It is not a triage inbox, and it does not record video or replay sessions.</p>
+
+<h2>Main features</h2>
+<ul class="cards">
+<li><strong>Recent history, already filled in</strong>Console messages, uncaught errors, failed or slow requests and clicks from the last five minutes.</li>
+<li><strong>Masking by default</strong>Email addresses, tokens, passwords, long ids and long numbers are replaced before anything is stored.</li>
+<li><strong>Review before sharing</strong>The visitor sees the exact text and can remove any line.</li>
+<li><strong>Screenshots with real blackouts</strong>Capture the screen or attach an image, then draw arrows, boxes and blackouts. Blackouts replace the pixels.</li>
+<li><strong>Several ways out</strong>Copy, save as Markdown, JSON or zip, open a prefilled GitHub issue, or hand the report to your own code.</li>
+<li><strong>Light on the page</strong>One file of about 30 KB with no dependencies, in a shadow root, usable with keyboard and screen reader.</li>
+</ul>
+
+<h2>How the parts fit</h2>
+<ol class="flow">
+<li><strong>Recorder</strong><br>Wraps <code>console</code>, <code>fetch</code> and <code>XMLHttpRequest</code>, and listens for errors and clicks.</li>
+<li><strong>Masker</strong><br>Every piece of text passes through it before it is kept in memory.</li>
+<li><strong>Dialog</strong><br>Shows a fixed snapshot. The visitor writes, removes lines and adds screenshots.</li>
+<li><strong>Report builder</strong><br>Builds one report object and masks it once more.</li>
+<li><strong>Exports</strong><br>Markdown, JSON, zip, clipboard, GitHub link, or your <code>onSubmit</code>.</li>
+</ol>
+<p>All of this runs in the visitor’s browser. The widget makes no network requests of its own. Removing it with <code>destroy()</code> puts the page’s original functions back.</p>
+
+<h2>What is collected</h2>
+<div class="scroll" tabindex="0"><table>
+<tr><th>Kind</th><th>What is kept</th><th>At most</th></tr>
+<tr><td>Console</td><td>Text of <code>log</code>, <code>info</code>, <code>warn</code>, <code>error</code> and <code>debug</code> calls, including logged objects up to three levels deep</td><td>30</td></tr>
+<tr><td>Errors</td><td>Uncaught errors, unhandled rejections and files that failed to load, with up to eight stack lines</td><td>20</td></tr>
+<tr><td>Requests</td><td>Calls that failed or were slow: method, address without query values, status, time</td><td>20</td></tr>
+<tr><td>Clicks</td><td>Element type, <code>id</code>, and for buttons, links and similar controls their text</td><td>20</td></tr>
+<tr><td>Environment</td><td>Page address and title, browser and system, screen and window size, language, time zone, online or not</td><td></td></tr>
+</table></div>
+<p><strong>Never read:</strong> request and response bodies and headers, cookies, browser storage, typed values, values chosen in a dropdown, and key presses.</p>
+<p class="note">Masking works by pattern and can miss things, such as a person’s name. Pictures are not masked at all. That is why the visitor reviews the report first. The README lists every limit.</p>
+
+<h2>Requirements</h2>
+<ul>
+<li>A current version of Chrome, Edge, Firefox or Safari. The tests run in the Chromium, Firefox and WebKit builds that Playwright provides.</li>
+<li>Screen capture needs HTTPS and a desktop browser. Attaching an image works everywhere.</li>
+<li>No server, account or build step.</li>
+</ul>
+
+</main>
+<footer>MaskedBug is open source under the MIT licence. These pages describe version 0.1.</footer>
+</div>
+</body>
+</html>

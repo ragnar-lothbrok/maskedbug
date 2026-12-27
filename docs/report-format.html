@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MaskedBug: report format</title>
+<meta name="description" content="The JSON and Markdown that MaskedBug produces, with a schema and a worked example.">
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header><a class="brand" href="index.html"><img src="../icon.svg" alt="">MaskedBug docs</a><nav aria-label="Documentation"><a href="index.html">Overview</a><a href="reference.html">Reference</a><a href="report-format.html" aria-current="page">Report format</a><a href="../index.html">Live demo</a><a href="https://github.com/ragnar-lothbrok/maskedbug">Source</a></nav></header>
+<main>
+
+<h1>Report format</h1>
+<p class="lead">Every way out of the dialog carries the same report. This page describes format <code>maskedbug/1</code>.</p>
+<p>A machine-readable description is in <a href="report.schema.json"><code>report.schema.json</code></a> (JSON Schema, draft 2020-12). The project’s tests check real reports against it.</p>
+
+<h2 id="fields">Fields</h2>
+<div class="scroll" tabindex="0"><table>
+<tr><th>Field</th><th>Type</th><th>Content</th></tr>
+<tr><td><code>format</code></td><td>string</td><td>Always <code>maskedbug/1</code>.</td></tr>
+<tr><td><code>title</code></td><td>string</td><td>What the reporter typed, on one line, at most about 200 characters. <code>Bug report</code> if left empty.</td></tr>
+<tr><td><code>description</code></td><td>string</td><td>What the reporter typed, at most about 4,000 characters. May be empty.</td></tr>
+<tr><td><code>created</code></td><td>string</td><td>When the dialog was opened, as a UTC timestamp.</td></tr>
+<tr><td><code>environment</code></td><td>object</td><td>Label and value pairs. The possible labels are Page, Page title, Browser, Screen, Window, Language, Time zone and Online. The reporter can remove any of them.</td></tr>
+<tr><td><code>events</code></td><td>array</td><td>What was recorded, oldest first. Four kinds, below.</td></tr>
+<tr><td><code>screenshots</code></td><td>array</td><td><code>name</code>, <code>width</code> and <code>height</code> of each image. The images travel beside the report.</td></tr>
+</table></div>
+
+<h3>Events</h3>
+<p>Every event has <code>time</code> (UTC timestamp) and <code>type</code>.</p>
+<div class="scroll" tabindex="0"><table>
+<tr><th><code>type</code></th><th>Other fields</th></tr>
+<tr><td><code>console</code></td><td><code>level</code>: <code>log</code>, <code>info</code>, <code>warn</code>, <code>error</code> or <code>debug</code>. <code>message</code>: the text.</td></tr>
+<tr><td><code>error</code></td><td><code>message</code>. <code>stack</code>: up to eight lines, present only when the browser gave a stack.</td></tr>
+<tr><td><code>request</code></td><td><code>method</code>. <code>url</code>: the address with query values replaced. <code>status</code>: the HTTP status as a number, or <code>failed</code>, <code>aborted</code>, <code>timed out</code>, or <code>opaque</code> for a slow cross-site request whose status the page may not see. <code>ms</code>: duration in milliseconds.</td></tr>
+<tr><td><code>click</code></td><td><code>target</code>: for example <code>button#pay "Pay"</code>, or <code>[private element]</code>.</td></tr>
+</table></div>
+
+<h2 id="example">Worked example</h2>
+<p>An invented shop. Its own code had logged a customer’s email address and card number, and a discount request had failed. The reporter wrote two sentences, attached one screenshot and removed some browser details.</p>
+<h3>JSON</h3>
+<pre tabindex="0"><code>{
+  &quot;format&quot;: &quot;maskedbug/1&quot;,
+  &quot;title&quot;: &quot;Discount code breaks the basket&quot;,
+  &quot;description&quot;: &quot;I added a discount code and pressed Pay. The total went blank.\nMy account is [email].&quot;,
+  &quot;created&quot;: &quot;2026-01-15T09:41:30.000Z&quot;,
+  &quot;environment&quot;: {
+    &quot;Page&quot;: &quot;https://shop.example/basket?customer=[hidden]&amp;step=[hidden]&quot;,
+    &quot;Browser&quot;: &quot;Firefox 146 on Windows&quot;,
+    &quot;Window&quot;: &quot;1440 x 810&quot;
+  },
+  &quot;events&quot;: [
+    {
+      &quot;time&quot;: &quot;2026-01-15T09:41:08.000Z&quot;,
+      &quot;type&quot;: &quot;click&quot;,
+      &quot;target&quot;: &quot;button#apply \&quot;Apply code\&quot;&quot;
+    },
+    {
+      &quot;time&quot;: &quot;2026-01-15T09:41:09.000Z&quot;,
+      &quot;type&quot;: &quot;request&quot;,
+      &quot;method&quot;: &quot;POST&quot;,
+      &quot;url&quot;: &quot;https://shop.example/api/discount?code=[hidden]&amp;token=[hidden]&quot;,
+      &quot;status&quot;: 500,
+      &quot;ms&quot;: 412
+    },
+    {
+      &quot;time&quot;: &quot;2026-01-15T09:41:09.000Z&quot;,
+      &quot;type&quot;: &quot;console&quot;,
+      &quot;level&quot;: &quot;warn&quot;,
+      &quot;message&quot;: &quot;Discount failed {email: \&quot;[email]\&quot;, card: \&quot;[number]\&quot;, items: 3}&quot;
+    },
+    {
+      &quot;time&quot;: &quot;2026-01-15T09:41:14.000Z&quot;,
+      &quot;type&quot;: &quot;click&quot;,
+      &quot;target&quot;: &quot;button#pay \&quot;Pay\&quot;&quot;
+    },
+    {
+      &quot;time&quot;: &quot;2026-01-15T09:41:14.000Z&quot;,
+      &quot;type&quot;: &quot;error&quot;,
+      &quot;message&quot;: &quot;TypeError: total is undefined (https://shop.example/basket.js:88:17)&quot;
+    }
+  ],
+  &quot;screenshots&quot;: [
+    {
+      &quot;name&quot;: &quot;screenshot-1.png&quot;,
+      &quot;width&quot;: 1440,
+      &quot;height&quot;: 810
+    }
+  ]
+}</code></pre>
+<h3>Markdown</h3>
+<pre tabindex="0"><code># Discount code breaks the basket
+
+I added a discount code and pressed Pay. The total went blank.
+My account is [email].
+
+## Environment
+
+- Page: `https://shop.example/basket?customer=[hidden]&amp;step=[hidden]`
+- Browser: `Firefox 146 on Windows`
+- Window: `1440 x 810`
+
+## What happened before the report (times in UTC)
+
+```text
+09:41:08 click: button#apply &quot;Apply code&quot;
+09:41:09 request: POST https://shop.example/api/discount?code=[hidden]&amp;token=[hidden] -&gt; 500 (412 ms)
+09:41:09 console.warn: Discount failed {email: &quot;[email]&quot;, card: &quot;[number]&quot;, items: 3}
+09:41:14 click: button#pay &quot;Pay&quot;
+09:41:14 error: TypeError: total is undefined (https://shop.example/basket.js:88:17)
+```
+
+## Screenshots
+
+- screenshot-1.png (1440 x 810), saved separately
+</code></pre>
+
+<h2 id="outputs">Where each output goes</h2>
+<div class="scroll" tabindex="0"><table>
+<tr><th>Output</th><th>Content</th></tr>
+<tr><td>Copy text</td><td>Exactly what the preview box shows: Markdown, JSON or the GitHub issue text.</td></tr>
+<tr><td>Save Markdown, Save JSON</td><td>One file, named <code>bug-report-</code> and the time.</td></tr>
+<tr><td>Save zip</td><td><code>report.md</code>, <code>report.json</code> and each screenshot as a PNG.</td></tr>
+<tr><td>GitHub issue</td><td>A link to the new-issue page of the configured repository with title and body filled in. Nothing is posted until the visitor submits it there. The link is kept under 7,500 characters: the oldest events are dropped first and the visitor is told how many. Images cannot travel in a link.</td></tr>
+<tr><td><code>onSubmit</code></td><td>The report as an object, JSON and Markdown, plus the images. See the <a href="reference.html#onsubmit">reference</a>.</td></tr>
+</table></div>
+
+<h2 id="changes">If the format changes</h2>
+<p>The intent is that new optional fields can be added to <code>maskedbug/1</code>, and that removing or renaming a field changes the name to <code>maskedbug/2</code>. Check <code>format</code> before you parse a report.</p>
+
+</main>
+<footer>MaskedBug is open source under the MIT licence. These pages describe version 0.1.</footer>
+</div>
+</body>
+</html>

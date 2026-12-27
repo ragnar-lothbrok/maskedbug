@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MaskedBug: reference</title>
+<meta name="description" content="Embed snippet, settings, JavaScript API and the onSubmit callback.">
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header><a class="brand" href="index.html"><img src="../icon.svg" alt="">MaskedBug docs</a><nav aria-label="Documentation"><a href="index.html">Overview</a><a href="reference.html" aria-current="page">Reference</a><a href="report-format.html">Report format</a><a href="../index.html">Live demo</a><a href="https://github.com/ragnar-lothbrok/maskedbug">Source</a></nav></header>
+<main>
+
+<h1>Reference</h1>
+<p class="lead">MaskedBug has no HTTP API. You use it through a script tag, a few settings and one optional callback.</p>
+
+<h2 id="embed">Embed snippet</h2>
+<p>Copy <a href="../dist/maskedbug.min.js"><code>dist/maskedbug.min.js</code></a> to your site and load it early in <code>&lt;head&gt;</code>, so that errors during page load are caught:</p>
+<pre tabindex="0"><code>&lt;script src=&quot;/maskedbug.min.js&quot; data-repo=&quot;your-name/your-repo&quot;&gt;&lt;/script&gt;</code></pre>
+<p>This starts recording at once and adds the button when the page body is ready. Do not give the tag <code>type="module"</code>: the data attributes cannot be read from a module script.</p>
+<p>To start it yourself, add <code>data-manual</code> and call <code>MaskedBug.init()</code>:</p>
+<pre tabindex="0"><code>&lt;script src=&quot;/maskedbug.min.js&quot; data-manual&gt;&lt;/script&gt;
+&lt;script&gt;
+  const reporter = MaskedBug.init({ repo: &#x27;your-name/your-repo&#x27;, keepMinutes: 10 });
+&lt;/script&gt;</code></pre>
+<p>With a bundler, import <code>init</code> from <code>dist/maskedbug.esm.js</code>. It reads no data attributes.</p>
+
+<h2 id="settings">Settings</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Settings table"><table class="wide">
+<tr><th><code>init</code> option</th><th>Data attribute</th><th>Type</th><th>Default</th><th>What it does</th></tr>
+<tr><td><code>repo</code></td><td><code>data-repo</code></td><td>string</td><td>none</td><td><code>owner/name</code>. Adds the GitHub issue option. Anything else throws.</td></tr>
+<tr><td><code>patterns</code></td><td><code>data-mask</code></td><td>array</td><td>none</td><td>Extra text to mask. Each entry is a regular expression, a string holding one, or <code>{ pattern, replace }</code>. Matches become <code>[private]</code> unless <code>replace</code> is given. <code>data-mask</code> takes one expression and ignores case.</td></tr>
+<tr><td><code>privateSelector</code></td><td><code>data-private</code> on the script</td><td>string</td><td>none</td><td>CSS selector for private elements, on top of elements that carry <code>data-private</code> themselves.</td></tr>
+<tr><td><code>label</code></td><td><code>data-label</code></td><td>string</td><td>Report a bug</td><td>Text of the button and the dialog heading.</td></tr>
+<tr><td><code>position</code></td><td><code>data-position</code></td><td>string</td><td>bottom right</td><td><code>bottom-left</code> moves the button.</td></tr>
+<tr><td><code>theme</code></td><td><code>data-theme</code></td><td>string</td><td>follows the system</td><td><code>light</code> or <code>dark</code>.</td></tr>
+<tr><td><code>slowMs</code></td><td><code>data-slow-ms</code></td><td>number</td><td>3000</td><td>Successful requests that take at least this long are kept.</td></tr>
+<tr><td><code>keepMinutes</code></td><td><code>data-keep-minutes</code></td><td>number</td><td>5</td><td>How long entries are kept.</td></tr>
+<tr><td><code>button</code></td><td></td><td>boolean</td><td><code>true</code></td><td><code>false</code> hides the button. Call <code>open()</code> from your own.</td></tr>
+<tr><td><code>onSubmit</code></td><td></td><td>function</td><td>none</td><td>Adds a Send button and receives the finished report. See below.</td></tr>
+<tr><td><code>submitLabel</code></td><td></td><td>string</td><td>Send</td><td>Text of that button.</td></tr>
+</table></div>
+<p>When the script tag starts the widget, a wrong setting is reported with <code>console.error</code> and the widget does not start. The page carries on.</p>
+
+<h2 id="api">JavaScript API</h2>
+<div class="scroll" tabindex="0"><table>
+<tr><th>Call</th><th>What it does</th></tr>
+<tr><td><code>MaskedBug.init(options)</code></td><td>Starts recording and adds the button. Returns the instance. A second call returns the same instance and ignores its options.</td></tr>
+<tr><td><code>instance.open()</code></td><td>Takes a snapshot of what was recorded and opens the dialog.</td></tr>
+<tr><td><code>instance.close()</code></td><td>Closes the dialog. The draft stays until the page is closed or the report is sent.</td></tr>
+<tr><td><code>instance.destroy()</code></td><td>Removes the widget, forgets what was recorded and puts back the original <code>console</code>, <code>fetch</code> and <code>XMLHttpRequest</code>. If another script wrapped one of them afterwards, that wrapper stays and MaskedBug’s part only passes calls through.</td></tr>
+</table></div>
+
+<h2 id="onsubmit">The <code>onSubmit</code> callback</h2>
+<p>Called when the visitor presses Send, with one object. Everything in it has been masked, and removed lines are gone.</p>
+<div class="scroll" tabindex="0"><table>
+<tr><th>Field</th><th>Type</th><th>Content</th></tr>
+<tr><td><code>report</code></td><td>object</td><td>The report. See <a href="report-format.html">Report format</a>.</td></tr>
+<tr><td><code>json</code></td><td>string</td><td>The same report as indented JSON.</td></tr>
+<tr><td><code>markdown</code></td><td>string</td><td>The same report as Markdown.</td></tr>
+<tr><td><code>screenshots</code></td><td>array</td><td>One entry per image: <code>name</code>, <code>width</code>, <code>height</code> and <code>blob</code> (a PNG).</td></tr>
+<tr><td><code>zip()</code></td><td>function</td><td>Returns a promise of a zip Blob with <code>report.md</code>, <code>report.json</code> and the images.</td></tr>
+</table></div>
+<p>Return a promise. If it resolves, the visitor sees “Sent. Thank you.” and the draft is cleared. If it rejects or the function throws, they are told that sending failed and keep the draft.</p>
+<pre tabindex="0"><code>MaskedBug.init({
+  async onSubmit({ json, screenshots }) {
+    const form = new FormData();
+    form.append(&#x27;report&#x27;, json);
+    for (const shot of screenshots) form.append(&#x27;screenshots&#x27;, shot.blob, shot.name);
+    const response = await fetch(&#x27;/bug-reports&#x27;, { method: &#x27;POST&#x27;, body: form });
+    if (!response.ok) throw new Error(&#x27;Not saved&#x27;);
+  },
+});</code></pre>
+<p>The endpoint is yours to build. Treat what arrives as untrusted input, as you would any form.</p>
+
+<h2 id="private">Marking things private</h2>
+<pre tabindex="0"><code>&lt;div data-private&gt;Account details&lt;/div&gt;</code></pre>
+<p>A click on or inside such an element is recorded only as <code>[private element]</code>. If only part of a button is private, that part is left out of its recorded text. This does not hide the element in screenshots, and it does not affect text your own code logs.</p>
+
+<h2 id="masking">Masking rules</h2>
+<div class="scroll" tabindex="0"><table>
+<tr><th>What</th><th>Becomes</th></tr>
+<tr><td>Email addresses, also when percent-encoded</td><td><code>[email]</code></td></tr>
+<tr><td>Values after names such as password, token, secret, api key or session id, in <code>name: value</code> or <code>name=value</code> form</td><td><code>[hidden]</code></td></tr>
+<tr><td>Properties with such names in logged objects, and the argument after such a word in a console call</td><td><code>[hidden]</code></td></tr>
+<tr><td>Authorization and cookie lines, logins in links, query and fragment values</td><td><code>[hidden]</code></td></tr>
+<tr><td>Bearer tokens, JWTs, common key formats, long random strings</td><td><code>[token]</code></td></tr>
+<tr><td>Private key blocks</td><td><code>[key]</code></td></tr>
+<tr><td>UUIDs and hex strings of 16 or more characters</td><td><code>[id]</code></td></tr>
+<tr><td>Runs of nine or more digits, with or without spaces and dashes: cards, phone numbers, account numbers. Dates are left alone.</td><td><code>[number]</code></td></tr>
+<tr><td>Your own <code>patterns</code></td><td><code>[private]</code> or your <code>replace</code> text</td></tr>
+</table></div>
+<p>Text longer than 4,000 characters is cut at a word boundary before masking, and each entry is limited to about 1,000 characters afterwards. Masking runs when something is recorded, so the original is never stored, and again when a report is built. What the visitor types into the title and description is masked the same way.</p>
+
+<h2 id="csp">Content Security Policy</h2>
+<p>Allow the script file itself. Nothing else is needed: MaskedBug uses no inline styles, no HTML strings and no remote files.</p>
+
+</main>
+<footer>MaskedBug is open source under the MIT licence. These pages describe version 0.1.</footer>
+</div>
+</body>
+</html>

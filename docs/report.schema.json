@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ragnar-lothbrok.github.io/maskedbug/docs/report.schema.json",
+  "title": "MaskedBug report, format maskedbug/1",
+  "description": "The JSON a reporter saves, and the `report` object passed to onSubmit. All text has been masked before it gets here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "title", "description", "created", "environment", "events", "screenshots"],
+  "properties": {
+    "format": { "const": "maskedbug/1" },
+    "title": { "type": "string", "description": "What the reporter typed, or \"Bug report\" if they left it empty." },
+    "description": { "type": "string", "description": "What the reporter typed. May be empty." },
+    "created": { "type": "string", "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z$", "description": "When the dialog was opened, in UTC." },
+    "environment": {
+      "type": "object",
+      "description": "Page and browser details the reporter did not remove. Keys are labels such as \"Page\", \"Browser\" and \"Window\".",
+      "additionalProperties": { "type": "string" }
+    },
+    "events": {
+      "type": "array",
+      "description": "What was recorded before the report, oldest first, without the entries the reporter removed.",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["time", "type", "level", "message"],
+            "properties": {
+              "time": { "type": "string" },
+              "type": { "const": "console" },
+              "level": { "enum": ["log", "info", "warn", "error", "debug"] },
+              "message": { "type": "string" }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["time", "type", "message"],
+            "properties": {
+              "time": { "type": "string" },
+              "type": { "const": "error" },
+              "message": { "type": "string" },
+              "stack": { "type": "string", "description": "Up to eight stack lines, when the browser gave any." }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["time", "type", "method", "url", "status", "ms"],
+            "properties": {
+              "time": { "type": "string" },
+              "type": { "const": "request" },
+              "method": { "type": "string" },
+              "url": { "type": "string", "description": "Address with every query value replaced by [hidden]." },
+              "status": {
+                "description": "The HTTP status, or a word when there was none.",
+                "oneOf": [
+                  { "type": "integer" },
+                  { "enum": ["failed", "aborted", "timed out", "opaque"] }
+                ]
+              },
+              "ms": { "type": "integer", "description": "How long it took, in milliseconds." }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["time", "type", "target"],
+            "properties": {
+              "time": { "type": "string" },
+              "type": { "const": "click" },
+              "target": { "type": "string", "description": "For example: button#pay \"Pay\", or [private element]." }
+            }
+          }
+        ]
+      }
+    },
+    "screenshots": {
+      "type": "array",
+      "description": "Details of the attached images. The images themselves travel separately: in the zip, or as blobs in onSubmit.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "width", "height"],
+        "properties": {
+          "name": { "type": "string" },
+          "width": { "type": "integer" },
+          "height": { "type": "integer" }
+        }
+      }
+    }
+  }
+}

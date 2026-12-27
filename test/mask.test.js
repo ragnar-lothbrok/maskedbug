@@ -69,9 +69,11 @@ test('a cut-off secret is dropped, not half shown', () => {
 });
 
 test('hostile input stays quick', () => {
-  const started = performance.now();
+  // Processor time, not clock time, so a busy machine cannot fail or hide this.
+  const started = process.cpuUsage();
   for (const s of ['a', '1', '1 ', '-', 'token', '?a', '"', '\\', 'a@', 'eyJaaaaa.', '%40']) text(s.repeat(5000).replace(/(.{3000})/, '$1 '));
-  assert.ok(performance.now() - started < 1500);
+  const used = process.cpuUsage(started);
+  assert.ok((used.user + used.system) / 1000 < 1500, `${(used.user + used.system) / 1000} ms`);
 });
 
 test('secret names', () => {

@@ -1,6 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { check } from './schema.js';
+
+const schema = JSON.parse(readFileSync(new URL('../docs/report.schema.json', import.meta.url), 'utf8'));
 
 const PRIVATE = ['jane@example.com', '4111', 'hunter2', 'typed-secret', 'typed-note', 'Asha Rao', 'body-secret', 'header-secret', 'query-secret', 'cookie-secret', 'Ward Seven', 'EMP-778'];
 
@@ -66,7 +69,7 @@ async function pixels(page, png, points) {
 
 const OPTIONS = '{ repo: "a/b", patterns: [/EMP-\\d+/], privateSelector: ".ward", onSubmit: (r) => { window.sent = r; } }';
 
-test('masking holds in every output', async ({ page }) => {
+test('masking holds in every output', async ({ page, baseURL }) => {
   const calls = [];
   await start(page, OPTIONS);
   await page.evaluate(() => { window.open = (url) => { window.opened = url; }; });
@@ -77,8 +80,8 @@ test('masking holds in every output', async ({ page }) => {
   await page.getByLabel('What went wrong?').fill('password: hunter2, card 4111 1111 1111 1111');
 
   const list = await page.getByRole('list', { name: 'Collected details' }).innerText();
-  expect(list).toContain('POST http://127.0.0.1:4178/status/500/[email]?name=[hidden] -> 500');
-  expect(list).toContain('PUT http://127.0.0.1:4178/status/404?name=[hidden] -> 404');
+  expect(list).toContain(`POST ${baseURL}/status/500/[email]?name=[hidden] -> 500`);
+  expect(list).toContain(`PUT ${baseURL}/status/404?name=[hidden] -> 404`);
   expect(list).toContain('crash for [email]');
   expect(list.match(/crash for/g), 'the message is not repeated in the stack').toHaveLength(1);
   expect(list).toContain('Unhandled rejection: Error: rejected for [email]');
@@ -98,6 +101,8 @@ test('masking holds in every output', async ({ page }) => {
   const json = readFileSync(await download(page, 'Save JSON'), 'utf8');
   expect(json).toBe(await preview.inputValue());
   expect(JSON.parse(json).title).toBe('Broken for [email]');
+  expect(check(schema, JSON.parse(json)), 'a real report fits docs/report.schema.json').toEqual([]);
+  expect(JSON.parse(json).events.map((e) => e.type)).toEqual(expect.arrayContaining(['console', 'error', 'request', 'click']));
   clean(json, 'json');
 
   const zipPath = await download(page, 'Save zip');

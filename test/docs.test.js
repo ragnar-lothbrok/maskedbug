@@ -77,3 +77,20 @@ test('the docs say the same size and version as the build', () => {
   for (const name of ['README.md', 'docs/index.html']) assert.ok(read(name).includes(`about ${kb} KB`), `${name} should say about ${kb} KB`);
   assert.ok(read('dist/maskedbug.min.js').startsWith(`/*! MaskedBug ${JSON.parse(read('package.json')).version} `));
 });
+
+test('README and docs give the same commands for running it locally', () => {
+  const readme = read('README.md');
+  const section = readme.slice(readme.indexOf('## Run it locally'), readme.indexOf('## Quick start'));
+  const fromReadme = [...section.matchAll(/```bash\n([\s\S]*?)```/g)].flatMap((m) => m[1].split('\n')).map((line) => line.trim()).filter(Boolean);
+  const page = read('docs/index.html');
+  const part = page.slice(page.indexOf('<section id="run-locally">'), page.indexOf('</section>'));
+  const fromDocs = [...part.matchAll(/<pre[^>]*><code>([\s\S]*?)<\/code><\/pre>/g)].flatMap((m) => m[1].split('\n')).map((line) => line.trim()).filter(Boolean);
+  assert.ok(fromReadme.length >= 7, 'the README section was found');
+  assert.deepEqual(fromDocs, fromReadme);
+  // The commands must exist, and the address must be the one the server uses.
+  const scripts = Object.keys(JSON.parse(read('package.json')).scripts);
+  for (const [, name] of section.matchAll(/npm run ([\w:]+)/g)) assert.ok(scripts.includes(name), `no npm script called ${name}`);
+  const port = read('serve.mjs').match(/\|\| (\d+);/)[1];
+  for (const text of [section, part]) assert.ok(text.includes(`http://127.0.0.1:${port}/`), `the default port is ${port}`);
+  assert.ok(page.includes('href="#run-locally"') && readme.includes('](#run-it-locally)'));
+});

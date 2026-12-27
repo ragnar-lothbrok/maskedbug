@@ -2,7 +2,7 @@
 
 A "Report a bug" button for your website. It masks private-looking data, shows the reporter everything before it is shared, and needs no server.
 
-**[Try the demo](https://ragnar-lothbrok.github.io/maskedbug/)** · [Documentation](docs/index.html) · [Contributing](CONTRIBUTING.md)
+**[Try the demo](https://ragnar-lothbrok.github.io/maskedbug/)** · [Run it locally](#run-it-locally) · [Documentation](docs/index.html) · [Contributing](CONTRIBUTING.md)
 
 Someone hits a problem, presses the button, and gets a report with recent errors, failed requests and clicks already filled in. They can remove any line, black out parts of a screenshot, then copy the report, save it, open a prefilled GitHub issue, or send it to an address you choose.
 
@@ -26,6 +26,58 @@ It is not a triage inbox, and it does not record video or replay sessions.
 
 - **To use it:** a current version of Chrome, Edge, Firefox or Safari. Screen capture also needs HTTPS and a desktop browser. No server, account or build step.
 - **To work on it:** Node.js 24 and npm. The tests have only been run on Node 24.
+
+## Run it locally
+
+You need Git, and Node.js 24 with npm. The tests also need about 1 GB of disk space for three test browsers. No database, account or configuration file is involved.
+
+1. Get the code.
+
+   ```bash
+   git clone https://github.com/ragnar-lothbrok/maskedbug.git
+   cd maskedbug
+   ```
+
+   You are now in the project folder.
+2. Install the two development tools, the bundler and the test runner.
+
+   ```bash
+   npm ci
+   ```
+
+   It finishes with a line like "found 0 vulnerabilities".
+3. Start the local server.
+
+   ```bash
+   npm run serve
+   ```
+
+   It prints `http://127.0.0.1:4178/` and keeps running.
+4. Open `http://127.0.0.1:4178/` in a browser. You should see the demo page with a "Report a bug" button in the bottom right corner. Press the buttons under "Make something go wrong", then open the reporter to see what was kept. The documentation is at `http://127.0.0.1:4178/docs/`. There is no sign-in.
+5. If you change anything in `src`, rebuild and reload the page. The demo uses the built file, which is already in the repository, so you only need this after a change.
+
+   ```bash
+   npm run build
+   ```
+
+   It prints the size of the two files in `dist`.
+
+If port 4178 is taken, pick another one:
+
+```bash
+PORT=4310 npm run serve
+```
+
+**Run the tests.** Download the three test browsers once, then run everything:
+
+```bash
+npx playwright install chromium firefox webkit
+npm test
+```
+
+`npm test` builds, runs the unit tests, which end with `fail 0`, and then the browser tests, which end with a line such as `34 passed`. Two browser tests are skipped outside Chromium. The browser tests start and stop their own server.
+
+**Stop it.** Press Ctrl+C in the terminal where the server is running. Nothing else is left running, and nothing is stored outside the project folder except the test browsers that Playwright downloaded.
 
 ## Quick start
 
@@ -187,22 +239,15 @@ The [`docs`](docs/index.html) folder holds a small static site: an overview, a r
 
 ## Development
 
-```bash
-npm ci
-npx playwright install chromium firefox webkit
-npm test
-```
-
-`npm test` builds `dist`, then runs both suites. To run the parts on their own:
+[Run it locally](#run-it-locally) has the set-up steps. To run the parts on their own:
 
 ```bash
 npm run build          # writes dist/ and prints the sizes
 npm run test:unit      # masking, report, zip and docs checks, in Node
 npm run test:browser   # the widget in Chromium, Firefox and WebKit
-npm run serve          # demo at http://127.0.0.1:4178, docs at /docs/
 ```
 
-Set `PORT` to use another port, for the demo server and for the browser tests: `PORT=4310 npm run test:browser`.
+`PORT` also applies to the browser tests: `PORT=4310 npm run test:browser`.
 
 There is no separate lint or type-check step. The code is plain JavaScript.
 

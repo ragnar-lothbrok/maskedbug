@@ -2,7 +2,7 @@
 
 A "Report a bug" button for your website. It masks private-looking data, shows the reporter everything before it is shared, and needs no server.
 
-**[Try the demo](https://ragnar-lothbrok.github.io/maskedbug/)** · [Run it locally](#run-it-locally) · [Documentation](docs/index.html) · [Contributing](CONTRIBUTING.md)
+**[Try the demo](https://ragnar-lothbrok.github.io/maskedbug/)** · [Architecture and design](#architecture-and-design) · [Run it locally](#run-it-locally) · [Documentation](docs/index.html) · [Contributing](CONTRIBUTING.md)
 
 Someone hits a problem, presses the button, and gets a report with recent errors, failed requests and clicks already filled in. They can remove any line, black out parts of a screenshot, then copy the report, save it, open a prefilled issue on GitHub, GitLab or another tracker, or send it to an address you choose.
 
@@ -27,6 +27,239 @@ It is not a triage inbox, and it does not record video or replay sessions.
 
 - **To use it:** a current version of Chrome, Edge, Firefox or Safari. Screen capture also needs HTTPS and a desktop browser. No server, account or build step.
 - **To work on it:** Node.js 24 and npm. The tests have only been run on Node 24.
+
+## Architecture and design
+
+MaskedBug is one script that runs inside the visitor's browser. It has no server and no database. The diagrams below are drawn from the code in `src`.
+
+### Architecture diagram
+
+```mermaid
+flowchart TB
+  subgraph browser["Visitor's browser, on your page"]
+    page["Your page: console, fetch, XMLHttpRequest, errors, clicks"]
+    entry["Entry: script tag or init"]
+    recorder["Recorder"]
+    masker["Masker"]
+    memory[("Records in memory")]
+    widget["Dialog in a shadow root"]
+    editor["Screenshot editor"]
+    report["Report builder"]
+    zip["Zip writer"]
+  end
+
+  subgraph leaves["Leaves the browser only when the visitor presses a button"]
+    file["Saved file: Markdown, JSON or zip"]
+    clip["Clipboard"]
+    tracker["New-issue page on GitHub, GitLab or another tracker"]
+    endpoint["Your own onSubmit code"]
+  end
+
+  subgraph hosting["Where the files come from"]
+    dist["dist/maskedbug.min.js on your site"]
+    pages["GitHub Pages: demo and docs"]
+  end
+
+  dist -->|"loaded by a script tag"| entry
+  pages -->|"serves the demo page, which loads the same file"| entry
+  entry -->|"starts"| recorder
+  entry -->|"adds the button"| widget
+  page -->|"calls and events"| recorder
+  recorder -->|"every text"| masker
+  recorder -->|"masked records"| memory
+  memory -->|"snapshot when the dialog opens"| widget
+  widget -->|"capture or attached image"| editor
+  editor -->|"flattened PNG"| widget
+  widget -->|"kept lines, typed text, images"| report
+  report -->|"masks once more"| masker
+  report --> zip
+  report -->|"Save"| file
+  zip -->|"Save zip"| file
+  report -->|"Copy"| clip
+  report -->|"prefilled link in a new tab"| tracker
+  report -->|"Send, only if you set onSubmit"| endpoint
+```
+
+The script makes no network request of its own. The four boxes in the group "Leaves the browser" are the only ways out, and each needs a button press in the dialog.
+
+| Part | What it does | Code |
+| --- | --- | --- |
+| Entry | Reads data attributes from the script tag, or takes options through `init`. Checks the tracker setting, then starts the recorder and the dialog. Returns `open`, `close` and `destroy`. | `src/script.js`, `src/index.js` |
+| Recorder | Wraps `console`, `fetch` and `XMLHttpRequest`, listens for errors, unhandled rejections and clicks. Keeps a short list of records and puts everything back on `destroy`. | `src/recorder.js` |
+| Masker | Replaces private-looking text and hides the values in address parameters. Built-in rules plus your `patterns`. | `src/mask.js` |
+| Dialog | The button and the report dialog, inside a shadow root. Shows every line, lets the reporter remove lines, and holds the export buttons. | `src/widget.js`, `src/styles.js`, `src/strings.js`, `src/dom.js` |
+| Screenshot editor | Takes one frame through the browser's capture prompt or reads an attached image, and draws the six tools into a canvas. | `src/editor.js` |
+| Report builder | Builds the report object, Markdown, JSON and the issue link. Reads site details from `context` and browser details. | `src/report.js`, `src/environment.js` |
+| Zip writer | Packs `report.md`, `report.json` and the images into one file, without compression. | `src/zip.js` |
+| Built files | The two bundles that sites use. Made by the build script and kept in the repository. | `dist/`, `build.mjs` |
+| Demo and docs | Static pages served by GitHub Pages from the repository. | `index.html`, `docs/` |
+| Local server | A file server for the demo and the tests, with a few fixed test responses. Not part of the product. | `serve.mjs` |
+
+### Main flows
+
+**Recording a failed request.** This runs all the time while the page is open.
+
+```mermaid
+sequenceDiagram
+  participant Page as Page code
+  participant Rec as Recorder
+  participant Net as Browser fetch
+  participant Mask as Masker
+  participant Mem as Records in memory
+
+  Page->>Rec: fetch(address, options)
+  Rec->>Net: the same call, unchanged
+  Net-->>Rec: response with status 500
+  Rec->>Mask: method and address
+  Mask-->>Rec: address with parameter values hidden
+  Rec->>Mem: add request record
+  Mem->>Mem: drop records older than 5 minutes or over the limit for their kind
+  Rec-->>Page: the same response
+```
+
+A successful request is recorded only if it took at least `slowMs`. Bodies and headers are never read.
+
+**Reporting a bug.**
+
+```mermaid
+sequenceDiagram
+  actor Visitor
+  participant Dialog
+  participant Rec as Recorder
+  participant Editor as Screenshot editor
+  participant Build as Report builder
+  participant Mask as Masker
+  participant Out as File, clipboard, tracker or onSubmit
+
+  Visitor->>Dialog: press Report a bug
+  Dialog->>Rec: snapshot()
+  Rec-->>Dialog: copy of the records
+  Dialog->>Build: read browser details and site context
+  Build-->>Dialog: masked label and value pairs
+  Dialog-->>Visitor: every line, each with a Remove button
+  Visitor->>Dialog: type title and description, remove lines
+  opt Screenshot
+    Visitor->>Editor: capture or attach, then black out, draw or crop
+    Editor-->>Dialog: flattened PNG
+  end
+  Dialog->>Build: buildReport with what is left
+  Build->>Mask: mask all text again
+  Build-->>Dialog: report
+  Dialog-->>Visitor: exact text in the preview box
+  Visitor->>Dialog: press Save, Copy, the issue button or Send
+  Dialog->>Out: the text and images shown
+```
+
+The issue button takes two presses: the first shows the exact issue text, the second opens the tracker in a new tab. Nothing is posted there until the visitor submits it.
+
+### Data model
+
+There is no database. These are the structures the code works with.
+
+```mermaid
+classDiagram
+  class Record {
+    +number id
+    +number time
+    +string type
+  }
+  class ConsoleRecord {
+    +string level
+    +string message
+  }
+  class ErrorRecord {
+    +string message
+    +string stack
+  }
+  class RequestRecord {
+    +string method
+    +string url
+    +status
+    +number ms
+  }
+  class ClickRecord {
+    +string target
+  }
+  class Shot {
+    +string name
+    +number width
+    +number height
+    +canvas
+    +blob
+  }
+  class Report {
+    +string format
+    +string title
+    +string description
+    +string created
+    +object environment
+    +object context
+    +array events
+    +array screenshots
+  }
+  class ReportEvent {
+    +string time
+    +string type
+  }
+  class ReportScreenshot {
+    +string name
+    +number width
+    +number height
+  }
+  class Tracker {
+    +string name
+    +string place
+    +link(title, body)
+  }
+
+  Record <|-- ConsoleRecord
+  Record <|-- ErrorRecord
+  Record <|-- RequestRecord
+  Record <|-- ClickRecord
+  Report "1" *-- "0..*" ReportEvent : events
+  Report "1" *-- "0..*" ReportScreenshot : screenshots
+  ReportEvent ..> Record : built from a kept record
+  ReportScreenshot ..> Shot : name and size only
+  Tracker ..> Report : makes a link from
+```
+
+- **Record.** What the recorder keeps. `type` is `console`, `error`, `request` or `click`, and the other fields depend on it. `time` is a number of milliseconds. `status` is the HTTP status, or one of `failed`, `aborted`, `timed out` or `opaque`. `stack` is present only when the error had one.
+- **Shot.** A finished screenshot held by the dialog: the flattened canvas and its PNG.
+- **Report.** What leaves the widget, in the format `maskedbug/1`. An event is a record without its `id` and with `time` as text in UTC. `environment` and `context` are label and text pairs, and `context` is present only when the site supplied details. Screenshots are listed by name and size, and the images travel next to the report. The full description is in [`docs/report.schema.json`](docs/report.schema.json).
+- **Tracker.** Built once from `repo`, `gitlab` or `issueUrl`. It turns a title and body into a new-issue link.
+
+**Where state is kept.** In memory only, inside the page:
+
+| State | Where | How long |
+| --- | --- | --- |
+| Records | An array in the recorder | Five minutes by default, and at most 30 console, 20 error, 20 request and 20 click records |
+| The open draft: snapshot, removed lines, title, description, screenshots | Variables in the dialog | Until the page closes. A new snapshot is taken each time the dialog opens |
+| The running instance | One property on `window`, so that a second `init` returns the first | Until `destroy()` |
+
+Nothing is written to cookies, `localStorage`, `sessionStorage`, IndexedDB or the address bar.
+
+**Files read and written.**
+
+| Direction | File | Format |
+| --- | --- | --- |
+| Read | An image the visitor attaches | Any image the browser can decode |
+| Read | One frame of the screen, through the browser's capture prompt | A video frame, drawn to a canvas |
+| Written | `bug-report-…md` | Markdown |
+| Written | `bug-report-…json` | JSON, format `maskedbug/1` |
+| Written | `bug-report-…zip` | Zip holding `report.md`, `report.json` and `screenshot-N.png` |
+
+### Design decisions
+
+- **No server.** The script never sends anything itself, so a site can add it without a backend and without passing visitor data to someone else.
+- **Mask twice.** Text is masked when it is recorded, so the raw value is never stored, and again when the report is built, so typed text and anything missed on the way in go through the same rules.
+- **Memory only.** Records are gone when the page closes. Nothing has to be cleaned up later, and nothing is left on a shared computer.
+- **Never read bodies, headers or typed values.** That is where most private data sits. The recorder keeps only method, address, status and time, and hides every parameter value.
+- **A fixed snapshot when the dialog opens.** The reporter reads a list that does not change under them, and what they see is what is shared.
+- **Wrap with a Proxy and undo carefully.** The wrapped functions keep their name and behaviour, a failure while recording never reaches the page, and `destroy()` leaves alone anything another script wrapped later.
+- **A shadow root and plain text.** The page's styles cannot break the dialog, and recorded text is never inserted as HTML.
+- **Screenshots are flattened.** Blackouts and crops change the pixels of the saved PNG, and the original picture is dropped, so nothing can be uncovered later.
+- **Issues through a link.** A prefilled new-issue link needs no token and no API, and the visitor still decides whether to submit. The cost is a length limit, so the oldest entries are dropped first.
+- **Plain JavaScript with no dependencies.** The file on a site is exactly what is in `src`, bundled. `dist` is kept in the repository and CI fails if it differs from the source.
 
 ## Run it locally
 

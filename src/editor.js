@@ -98,8 +98,10 @@ export function flatten(base, shapes) {
   return cut;
 }
 
-export function createEditor({ base, onDone, onCancel, announce, t, mask }) {
-  const shapes = [];
+/** `covers` are blackouts to start with, in picture coordinates. They can be undone like any other shape. */
+export function createEditor({ base, covers = [], onDone, onCancel, announce, t, mask }) {
+  const shapes = covers.map((box) => ({ tool: 'blackout', ...box }));
+  const undone = [];
   let tool = 'blackout';
   let draft = null;
   let cursor = null;
@@ -141,6 +143,24 @@ export function createEditor({ base, onDone, onCancel, announce, t, mask }) {
       }
     }
     undoButton.disabled = !shapes.length;
+    redoButton.disabled = !undone.length;
+  }
+
+  function add(shape) {
+    shapes.push(shape);
+    undone.length = 0;
+    announce(t('shapeAdded', { tool: t(shape.tool) }));
+  }
+
+  /** Safari does not focus a clicked button, and a disabled one cannot hold the focus. The keys must go on working. */
+  const keepFocus = (b) => { if (b.disabled || b.getRootNode().activeElement !== b) canvas.focus(); };
+
+  /** Moves the last shape from one list to the other: undo, or redo. */
+  function step(from, to, key) {
+    if (!from.length) return;
+    to.push(from.pop());
+    announce(t(key));
+    paint();
   }
 
   function start(x, y) {
@@ -155,8 +175,7 @@ export function createEditor({ base, onDone, onCancel, announce, t, mask }) {
       words.focus();
       return false;
     }
-    shapes.push({ tool, x1: x, y1: y, x2: x, y2: y, text });
-    announce(t('shapeAdded', { tool: t(tool) }));
+    add({ tool, x1: x, y1: y, x2: x, y2: y, text });
     return false;
   }
 
@@ -172,10 +191,7 @@ export function createEditor({ base, onDone, onCancel, announce, t, mask }) {
       const big = draft.tool === 'crop' ? width >= MIN_CROP && height >= MIN_CROP
         : draft.points ? draft.points.length > 1
           : Math.hypot(draft.x2 - draft.x1, draft.y2 - draft.y1) > 3;
-      if (big) {
-        shapes.push(draft);
-        announce(t('shapeAdded', { tool: t(draft.tool) }));
-      }
+      if (big) add(draft);
     }
     draft = null;
     paint();
@@ -232,14 +248,27 @@ export function createEditor({ base, onDone, onCancel, announce, t, mask }) {
         paint();
       },
     }, t(name)));
-  const undoButton = h('button', { type: 'button', onclick() { shapes.pop(); announce(t('shapeRemoved')); paint(); if (this.disabled) canvas.focus(); } }, t('undo'));
+  const undoButton = h('button', { type: 'button', onclick() { step(shapes, undone, 'shapeRemoved'); keepFocus(this); } }, t('undo'));
+  const redoButton = h('button', { type: 'button', onclick() { step(undone, shapes, 'shapeRestored'); keepFocus(this); } }, t('redo'));
   paint();
+
+  const shortcuts = (e) => {
+    // The text field keeps its own undo.
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.target === words || draft) return;
+    const key = e.key.toLowerCase();
+    if (key === 'z' && !e.shiftKey) step(shapes, undone, 'shapeRemoved');
+    else if (key === 'y' || key === 'z') step(undone, shapes, 'shapeRestored');
+    else return;
+    e.preventDefault();
+    if (e.target !== canvas) keepFocus(e.target);
+  };
 
   return {
     focusTarget: tools[0],
-    element: h('div', { class: 'editor' },
+    element: h('div', { class: 'editor', onkeydown: shortcuts },
       h('p', { class: 'hint' }, t('editHint')),
-      h('div', { class: 'row', role: 'group', 'aria-label': t('tools') }, ...tools, undoButton),
+      covers.length > 0 && h('p', { class: 'found' }, t('covered', { n: covers.length })),
+      h('div', { class: 'row', role: 'group', 'aria-label': t('tools') }, ...tools, undoButton, redoButton),
       wordsRow,
       h('div', { class: 'stage-wrap' }, canvas),
       h('div', { class: 'row end' },
@@ -248,8 +277,14 @@ export function createEditor({ base, onDone, onCancel, announce, t, mask }) {
   };
 }
 
-/** One frame through the browser's own capture prompt. */
-export async function captureFrame() {
+/**
+ * One frame through the browser's own capture prompt. When the browser confirms that the picture is of this
+ * very tab, `findPrivate` is asked for boxes to cover, and they come back in picture coordinates.
+ */
+export async function captureFrame(findPrivate) {
+  const handle = crypto.getRandomValues(new Uint32Array(4)).join('-');
+  // Chromium only, and not inside a frame. Elsewhere there is no way to tell which tab was picked.
+  try { navigator.mediaDevices.setCaptureHandleConfig({ handle, exposeOrigin: false, permittedOrigins: [location.origin] }); } catch { /* not offered */ }
   const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false, preferCurrentTab: true, selfBrowserSurface: 'include' });
   try {
     const video = document.createElement('video');
@@ -260,9 +295,18 @@ export async function captureFrame() {
     // Give the prompt time to disappear from the picture.
     await new Promise((resolve) => setTimeout(resolve, 400));
     if (!video.videoWidth) throw new Error('No picture');
-    return toCanvas(video, video.videoWidth, video.videoHeight);
+    const [track] = stream.getVideoTracks();
+    const isThisTab = track.getCaptureHandle && track.getCaptureHandle()?.handle === handle;
+    const picture = toCanvas(video, video.videoWidth, video.videoHeight);
+    const [x, y] = [picture.width / innerWidth, picture.height / innerHeight];
+    let covers = [];
+    try {
+      if (isThisTab) covers = findPrivate().map((b) => ({ x1: b.x1 * x, y1: b.y1 * y, x2: b.x2 * x, y2: b.y2 * y }));
+    } catch { /* an odd page: the picture is still good, and the reporter covers things by hand */ }
+    return { picture, covers };
   } finally {
     for (const track of stream.getTracks()) track.stop();
+    try { navigator.mediaDevices.setCaptureHandleConfig({}); } catch { /* not offered */ }
   }
 }
 

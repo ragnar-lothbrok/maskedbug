@@ -47,6 +47,8 @@ li button{flex:none;min-height:32px;padding:2px 11px;font-size:14px}
 .shots{display:flex;flex-wrap:wrap;gap:16px}
 .shots div{display:grid;gap:6px;padding:7px;background:var(--card);border:1.5px solid var(--line);border-top:9px solid var(--tape)}
 .shots canvas{width:160px;height:100px;object-fit:contain;background:var(--fill)}
+.found{border-top:8px solid var(--tape);background:var(--card);padding:8px 12px;font-size:16px}
+dialog.drop{outline:5px dashed var(--accent);outline-offset:-9px}
 .editor{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 .stage-wrap{background:var(--fill);border:1.5px solid var(--line);border-radius:3px;padding:6px;text-align:center}
 .stage{display:block;margin:auto;max-width:100%;max-height:55dvh;touch-action:none;cursor:crosshair}

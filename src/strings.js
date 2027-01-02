@@ -9,6 +9,7 @@ export const TEXT = {
   screenshotsHint: 'A screenshot shows everything that is visible. Text masking does not apply to pictures, so black out private parts yourself.',
   capture: 'Capture screen',
   attach: 'Attach image',
+  attachHint: 'You can also paste an image here, or drop one on this window.',
   details: 'Collected details',
   detailsHint: 'Emails, tokens and long numbers are masked by pattern, which can miss things. Remove anything you do not want to share.',
   restore: 'Restore removed',
@@ -57,6 +58,8 @@ export const TEXT = {
   label: 'Text',
   crop: 'Crop',
   undo: 'Undo',
+  redo: 'Redo',
+  covered: 'Areas covered for you because they look private: {n}. Check the picture, as some can be missed.',
   labelText: 'Text to place',
   labelMissing: 'Type the text first, then choose where it goes.',
   canvas: 'Screenshot. Drag to draw, or use the arrow keys to move the marker, Enter to start a shape and Enter again to finish it.',
@@ -64,6 +67,7 @@ export const TEXT = {
   shapeStarted: '{tool} started. Move with the arrow keys, then press Enter.',
   shapeCancelled: 'Shape cancelled',
   shapeRemoved: 'Last shape removed',
+  shapeRestored: 'Shape restored',
   position: '{x}% across, {y}% down',
   discard: 'Discard image',
   useImage: 'Use this image',
@@ -77,4 +81,12 @@ export function createText(custom = {}) {
     else console.warn(`MaskedBug: text.${key} is not a known text, or is not a string`);
   }
   return (key, values = {}) => text[key].replace(/\{(\w+)\}/g, (whole, name) => (name in values ? String(values[name]) : whole));
+}
+
+/** Texts from a language file, which has to be loaded before the widget starts. */
+export function languageOf(code) {
+  const loaded = globalThis.MaskedBugLang || {};
+  if (Object.hasOwn(loaded, code)) return loaded[code];
+  console.warn(`MaskedBug: no texts for "${code}". Load lang/${code}.js first. Using English.`);
+  return null;
 }

@@ -166,7 +166,7 @@ test.describe('other issue trackers', () => {
       widget.destroy();
       const before = [console.log, window.fetch];
       const bad = [
-        { repo: 'a/b', gitlab: 'a/b' }, { gitlab: 'only-one-part' }, { gitlab: 'a/../b' }, { gitlab: 'a/b', gitlabHost: 'http://git.example.org' },
+        { repo: 'a/b', gitlab: 'one' }, { gitlab: 'only-one-part' }, { gitlab: 'a/../b' }, { gitlab: 'a/b', gitlabHost: 'http://git.example.org' },
         { gitlab: 'a/b', gitlabHost: 'javascript:alert(1)' }, { issueUrl: 'http://tracker.example/new?body={body}' }, { issueUrl: 'javascript:alert(1)//?{body}' },
         { issueUrl: 'https://tracker.example/new?title={title}' }, { issueUrl: 'https://tracker.example/{body}?a=1' }, { issueUrl: 'https://u:p@tracker.example/new?b={body}' },
       ];
@@ -175,6 +175,24 @@ test.describe('other issue trackers', () => {
     });
     expect(refused.results).toEqual(Array(10).fill('refused'));
     expect(refused.untouched).toBe(true);
+  });
+
+  test('the reporter can choose between several trackers', async ({ page }) => {
+    await start(page, "{ repo: 'a/b', gitea: 'c/d', giteaHost: 'https://git.example.org', issueUrl: 'https://t.example/n?b={body}', issueLabel: 'Help desk' }");
+    await page.evaluate(() => { window.opened = []; window.open = (url) => { opened.push(url); }; });
+    await page.getByRole('button', { name: 'Report a bug' }).click();
+    await page.getByRole('button', { name: 'git.example.org issue…' }).click();
+    await expect(page.getByText(/This goes to git\.example\.org\/c\/d\./)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'GitHub issue…' })).toBeVisible();
+    // Another tracker shows its own text first, too.
+    await page.getByRole('button', { name: 'Help desk issue…' }).click();
+    await expect(page.getByRole('button', { name: 'git.example.org issue…' })).toBeVisible();
+    expect(await page.evaluate(() => opened)).toEqual([]);
+    await page.getByRole('button', { name: 'Continue to Help desk' }).click();
+    await page.getByLabel('Exactly what will be shared').selectOption({ label: 'GitHub issue' });
+    await page.getByRole('button', { name: 'Continue to GitHub' }).click();
+    const opened = await page.evaluate(() => window.opened.map((url) => new URL(url).host));
+    expect(opened).toEqual(['t.example', 'github.com']);
   });
 
   test('settings work as data attributes, and a wrong one leaves the page running', async ({ page }) => {
@@ -189,7 +207,7 @@ test.describe('other issue trackers', () => {
     await page.goto('/test/fixture-bad-attributes.html');
     await expect(page.locator('#alive')).toBeVisible();
     expect(await page.locator('[data-maskedbug]').count()).toBe(0);
-    expect((await Promise.all(errors)).join('\n')).toMatch(/set only one of repo, gitlab and issueUrl/);
+    expect((await Promise.all(errors)).join('\n')).toMatch(/gitlab must look like/);
   });
 });
 

@@ -17,11 +17,13 @@ It is not a triage inbox, and it does not record video or replay sessions.
 
 ## Features
 
-- Keeps the last five minutes of console messages, uncaught errors, failed or slow requests and clicks, in memory only.
+- Keeps the last five minutes of console messages, uncaught errors, failed or slow requests and clicks, in memory only. A site can choose to carry them over to its next page.
 - Masks email addresses, tokens, passwords, long ids and long numbers before anything is stored. You can add your own patterns and mark elements as private.
 - Shows the reporter the exact text that will be shared. They can remove any line.
 - Screenshots through the browser's own capture prompt or an attached image, with six tools: black out, arrow, box, pen, text and crop. Blackouts replace the pixels, and cropped-away parts are not saved.
-- Exports as Markdown, JSON or a zip, copies to the clipboard, or opens a prefilled issue on GitHub, GitLab or any tracker that takes a title and body in a link. An optional callback hands the report to your own code.
+- When someone captures the page's own tab in Chrome or Edge, text the masking rules know, password fields and elements marked private are blacked out before they see the editor.
+- Images can also be pasted or dropped in, several at a time.
+- Exports as Markdown, JSON or a zip, copies to the clipboard, or opens a prefilled issue on GitHub, GitLab, Gitea, Forgejo or any tracker that takes a title and body in a link. An optional callback hands the report to your own code.
 - Your site can add its own details, such as the app version, and replace any text in the dialog with its own wording or language.
 - One file with no dependencies. It runs in a shadow root, works with the keyboard and screen readers, and puts the page's `console`, `fetch` and `XMLHttpRequest` back when removed.
 
@@ -51,7 +53,7 @@ It is not a triage inbox, and it does not record video or replay sessions.
    <script src="/maskedbug.min.js" data-mask="CUST-\d+"></script>
    ```
 
-The file is about 39 KB, or 16 KB gzipped, with no dependencies.
+The file is about 46 KB, or 19 KB gzipped, with no dependencies.
 
 ### What your visitors do
 
@@ -59,7 +61,7 @@ The file is about 39 KB, or 16 KB gzipped, with no dependencies.
 
 1. Press "Report a bug" after something goes wrong.
 2. Write a title and what happened.
-3. Add a screenshot if it helps, by capturing the screen or attaching an image. Cover private parts with "Black out", then press "Use this image".
+3. Add a screenshot if it helps, by capturing the screen, or by attaching, pasting or dropping an image. Cover private parts with "Black out", then press "Use this image".
 4. Read the collected details and remove anything they do not want to share.
 5. Press one of the buttons at the bottom:
 
@@ -140,9 +142,10 @@ The script makes no network request of its own. The four boxes on the right are 
 | --- | --- | --- |
 | Entry | Reads data attributes from the script tag, or takes options through `init`. Checks the tracker setting, then starts the recorder and the dialog. Returns `open`, `close` and `destroy`. | `src/script.js`, `src/index.js` |
 | Recorder | Wraps `console`, `fetch` and `XMLHttpRequest`, listens for errors, unhandled rejections and clicks. Keeps a short list of records and puts everything back on `destroy`. | `src/recorder.js` |
+| Store | Only with `keepOnReload`: hands masked records to the next page through session storage, which is emptied as soon as they are read. | `src/store.js` |
 | Masker | Replaces private-looking text and hides the values in address parameters. Built-in rules plus your `patterns`. | `src/mask.js` |
-| Dialog | The button and the report dialog, inside a shadow root. Shows every line, lets the reporter remove lines, and holds the export buttons. | `src/widget.js`, `src/styles.js`, `src/strings.js`, `src/dom.js` |
-| Screenshot editor | Takes one frame through the browser's capture prompt or reads an attached image, and draws the six tools into a canvas. | `src/editor.js` |
+| Dialog | The button and the report dialog, inside a shadow root. Shows every line, lets the reporter remove lines, and holds the export buttons. | `src/widget.js`, `src/styles.js`, `src/strings.js`, `src/lang/`, `src/dom.js` |
+| Screenshot editor | Takes one frame through the browser's capture prompt or reads an attached, pasted or dropped image, and draws the six tools into a canvas. Blacks out private parts first when the capture is of this very tab. | `src/editor.js`, `src/cover.js` |
 | Report builder | Builds the report object, Markdown, JSON and the issue link. Reads site details from `context` and browser details. | `src/report.js`, `src/environment.js` |
 | Zip writer | Packs `report.md`, `report.json` and the images into one file, without compression. | `src/zip.js` |
 | Built files | The two bundles that sites use. Made by the build script and kept in the repository. | `dist/`, `build.mjs` |
@@ -191,7 +194,7 @@ Nothing is written to cookies, `localStorage`, `sessionStorage`, IndexedDB or th
 
 - **No server.** The script never sends anything itself, so a site can add it without a backend and without passing visitor data to someone else.
 - **Mask twice.** Text is masked when it is recorded, so the raw value is never stored, and again when the report is built, so typed text and anything missed on the way in go through the same rules.
-- **Memory only.** Records are gone when the page closes. Nothing has to be cleaned up later, and nothing is left on a shared computer.
+- **Memory only, unless the site decides otherwise.** Records are gone when the page closes, so nothing is left on a shared computer. `keepOnReload` changes that for sites that need it, and holds masked entries in session storage only between two pages.
 - **Never read bodies, headers or typed values.** That is where most private data sits. The recorder keeps only method, address, status and time, and hides every parameter value.
 - **A fixed snapshot when the dialog opens.** The reporter reads a list that does not change under them, and what they see is what is shared.
 - **Wrap with a Proxy and undo carefully.** The wrapped functions keep their name and behaviour, a failure while recording never reaches the page, and `destroy()` leaves alone anything another script wrapped later.
@@ -248,7 +251,7 @@ npx playwright install chromium firefox webkit
 npm test
 ```
 
-`npm test` builds, runs the unit tests, which end with `fail 0`, and then the browser tests, which end with a line such as `115 passed`. Two browser tests are skipped outside Chromium. The browser tests start and stop their own server.
+`npm test` builds, runs the unit tests, which end with `fail 0`, and then the browser tests, which end with a line such as `171 passed`. Three are skipped, as one browser or another cannot run them. The browser tests start and stop their own server.
 
 **Stop it.** Press Ctrl+C in the terminal where the server is running. Nothing else is left running, and nothing is stored outside the project folder except the test browsers that Playwright downloaded.
 
@@ -300,6 +303,8 @@ Use data attributes for automatic start, or `data-manual` and `MaskedBug.init({.
 | `repo` | `data-repo` | none | `owner/name` for GitHub issues |
 | `gitlab` | `data-gitlab` | none | `group/project` for GitLab issues |
 | `gitlabHost` | `data-gitlab-host` | `https://gitlab.com` | Address of your own GitLab, starting with `https://` |
+| `gitea` | `data-gitea` | none | `owner/name` for Gitea or Forgejo issues |
+| `giteaHost` | `data-gitea-host` | `https://codeberg.org` | Address of the Gitea or Forgejo server |
 | `issueUrl` | `data-issue-url` | none | Link template for any other tracker, with `{title}` and `{body}` |
 | `issueLabel` | `data-issue-label` | the tracker's host name | Name shown on the button for `issueUrl` |
 | `patterns` | `data-mask` (one regex, ignores case) | none | More text to mask: a regex, a string regex, or `{ pattern, replace }` |
@@ -309,30 +314,33 @@ Use data attributes for automatic start, or `data-manual` and `MaskedBug.init({.
 | `theme` | `data-theme` | follows the system | `light` or `dark` |
 | `slowMs` | `data-slow-ms` | 3000 | Successful requests at least this slow are kept |
 | `keepMinutes` | `data-keep-minutes` | 5 | How long entries are kept |
+| `frames` | `data-frames` | off | Also records what happens in iframes of your own site |
+| `keepOnReload` | `data-keep-on-reload` | off | Carries the history over when the visitor reloads or moves to another page. See [History across pages](#history-across-pages) |
 | `button` | | `true` | `false` hides the button, so you can call `open()` from your own |
 | `onSubmit`, `submitLabel` | | none, Send | Your own delivery |
 | `context` | | none | Details your site adds to each report: an object, or a function that returns one |
+| `lang` | `data-lang` | English | Language of the dialog: `de`, `es`, `fr` or `hi`, once its file is loaded. See [Other languages](#other-languages) |
 | `text` | | English | Your own wording for any text in the dialog |
 
 `init` returns `{ open, close, destroy }`. Calling it again returns the same instance. `destroy()` removes the widget and puts back the original `console`, `fetch` and `XMLHttpRequest`. If another script wrapped one of them later, that wrapper is left in place and MaskedBug's part only passes calls through.
 
 ### Issue trackers
 
-Set one of `repo`, `gitlab` or `issueUrl`. Setting more than one is refused.
+Set `repo`, `gitlab`, `gitea` or `issueUrl`. If you set more than one, the dialog shows a button for each and the reporter chooses.
 
 ```html
 <script src="/maskedbug.min.js" data-gitlab="your-group/your-project"></script>
 ```
 
-For a GitLab that you host, add `data-gitlab-host="https://git.example.org"`. For any other tracker that accepts a title and body in a link, such as Gitea or Forgejo, give the link with two placeholders:
+For a GitLab that you host, add `data-gitlab-host="https://git.example.org"`. For Codeberg use `data-gitea="your-name/your-repo"`, and for your own Gitea or Forgejo add `data-gitea-host`. For any other tracker that accepts a title and body in a link, give the link with two placeholders:
 
 ```html
 <script src="/maskedbug.min.js"
-  data-issue-url="https://tracker.example/your-name/your-repo/issues/new?title={title}&body={body}"
+  data-issue-url="https://tracker.example/new-ticket?title={title}&body={body}"
   data-issue-label="Our tracker"></script>
 ```
 
-The address must start with `https://` and have `{body}` after the `?`. The reporter sees the exact issue text first, and nothing is posted until they submit it on the tracker. Long reports lose their oldest entries so that the link stays under 7,500 characters.
+The address must start with `https://` and have `{body}` after the `?`. Plain `http://` is accepted only for servers on your own network, such as `http://git.internal`, `http://localhost:3000` or `http://192.168.0.9`. The reporter sees the exact issue text first, and nothing is posted until they submit it on the tracker. Long reports lose their oldest entries so that the link stays under 7,500 characters.
 
 ### Details from your site
 
@@ -344,6 +352,32 @@ MaskedBug.init({
 
 The function runs each time the dialog opens. Each entry is shown to the reporter as its own line, which they can remove, and ends up under "Details from the site" in the report. Only text, numbers and true or false are kept, at most 20 entries of about 300 characters. Values are masked like everything else, and entries with names such as `token` or `password` are hidden. Do not put anything here that identifies the visitor unless they would expect it. If the function throws or returns a promise, nothing is added.
 
+### History across pages
+
+By default nothing is stored, so a reload or a link to another page starts a new history. If your site loads a new page for each step, turn on `keepOnReload`:
+
+```html
+<script src="/maskedbug.min.js" data-keep-on-reload></script>
+```
+
+As a page closes, its entries are written to the browser's session storage. The next page of your site in the same tab reads them and erases them at once. They are already masked, they still expire after `keepMinutes`, and other tabs cannot see them. Two things to know before you turn it on:
+
+- If the visitor leaves your site or closes the tab, the last entries stay in that tab's session storage until the browser drops it, which it may not do straight away if it can restore closed tabs.
+- Any script on your own site can read session storage.
+
+What the visitor typed in the dialog, and their screenshots, are never stored.
+
+### Other languages
+
+German, Spanish, French and Hindi texts are in separate files of 4 to 13 KB, so that other sites do not pay for them. Copy the one you need, such as [`dist/lang/de.js`](dist/lang/de.js), and load it before the widget:
+
+```html
+<script src="/lang/de.js"></script>
+<script src="/maskedbug.min.js" data-lang="de"></script>
+```
+
+With a bundler, import the file before you call `init({ lang: 'de' })`. **These translations have not been checked by a native speaker yet.** Read through the dialog before you use one, and change single texts with `text`, which wins over the language file. Corrections to [`src/lang`](src/lang) are welcome.
+
 ### Your own wording
 
 ```js
@@ -352,7 +386,7 @@ MaskedBug.init({
 });
 ```
 
-Every text in the dialog and the screenshot editor has a name, and the [reference](docs/reference.html#text) lists them all with their English defaults. Texts you leave out stay in English. Some contain a placeholder such as `{tracker}` or `{n}`, which you keep in your version. A name that does not exist is ignored with a console warning. No translations are bundled. The report itself, its headings and the `[email]`-style marks stay in English, so that reports look the same to whoever reads them.
+Every text in the dialog and the screenshot editor has a name, and the [reference](docs/reference.html#text) lists them all with their English defaults. Texts you leave out stay in English. Some contain a placeholder such as `{tracker}` or `{n}`, which you keep in your version. A name that does not exist is ignored with a console warning. The report itself, its headings and the `[email]`-style marks stay in English, so that reports look the same to whoever reads them.
 
 ### Mark something as private
 
@@ -360,16 +394,16 @@ Every text in the dialog and the screenshot editor has a name, and the [referenc
 <div data-private>Account: Asha Rao</div>
 ```
 
-A click inside is recorded only as `[private element]`. This does **not** hide the element in screenshots, or text from it that your own code logs.
+A click inside is recorded only as `[private element]`. In a capture of the page's own tab in a Chromium browser, the element also starts out blacked out. In any other screenshot it is **not** hidden, and neither is text from it that your own code logs.
 
 ## What is collected
 
-Kept in memory in the page, for five minutes, and gone when the page closes:
+Kept in memory in the page, for five minutes, and gone when the page closes unless the site turned on [`keepOnReload`](#history-across-pages):
 
 | Kind | What is kept | At most |
 | --- | --- | --- |
 | Console | `log`, `info`, `warn`, `error` and `debug` text, including the contents of logged objects up to three levels deep | 30 |
-| Errors | Uncaught errors, unhandled rejections and files that failed to load, with up to eight stack lines | 20 |
+| Errors | Uncaught errors, also in web workers, unhandled rejections and files that failed to load, with up to eight stack lines | 20 |
 | Requests | `fetch` and `XMLHttpRequest` calls that failed or were slow: method, address, status, time. For `fetch`, the time runs until the response headers arrive | 20 |
 | Clicks | What was clicked: element type, `id`, and for some controls their text, as described below | 20 |
 
@@ -396,29 +430,28 @@ Masking runs when something is recorded, so the original is not kept, and again 
 ## Limits
 
 - **Masking uses patterns and can miss things.** Names, street addresses, short codes and unusual formats will get through. It also hides harmless things, such as a long order number. The review step is there for this reason, so please do not switch to sending reports without it.
-- **Pictures are not masked.** The reporter has to black out or crop away private parts. Blackouts replace the pixels in the saved image, cropping removes what is outside the box, and the original is dropped. Text the reporter adds to a picture is masked before it is drawn, and is moved or made smaller so that it fits.
+- **Most pictures are not masked.** Only a capture of the page's own tab in Chrome, Edge and other Chromium browsers starts with private parts covered, and it can miss some: text drawn in images, canvases and frames, a private value split over several elements, and anything the masking patterns miss. Everywhere else the reporter has to black out or crop away private parts. Blackouts replace the pixels in the saved image, cropping removes what is outside the box, and the original is dropped. Text the reporter adds to a picture is masked before it is drawn, and is moved or made smaller so that it fits.
 - **Screen capture depends on the browser.** It needs HTTPS and is missing on most phones. Attaching an image works everywhere.
-- **Issue links are short.** Long reports lose their oldest entries first, and the dialog says how many. Images cannot be put in a link. Issues in a public project are public. The GitLab link follows GitLab's documented format but has not been tried against a live GitLab.
+- **Issue links are short.** Long reports lose their oldest entries first, and the dialog says how many. Images cannot be put in a link. Issues in a public project are public. The GitLab and Gitea links follow the format those projects accept but have not been tried against live servers.
 - DevTools shows MaskedBug as the source line of console messages while it is running. Adding its file to the ignore list fixes that.
-- Work done inside web workers and iframes is not recorded.
-- Nothing survives a page reload, so a bug that navigates away loses its history.
+- Iframes of your own site are recorded only with `frames` on, and only from the moment each has loaded. Frames from other sites and sandboxed frames cannot be read. Inside web workers only uncaught errors are recorded, not console messages or requests.
+- Nothing survives a page reload unless you turn on `keepOnReload`. Requests cut off by the reload itself are not recorded.
 - There is no session replay or video.
-- The built-in text is English. You can replace it with `text`, but no translations are bundled.
+- The built-in text is English. The German, Spanish, French and Hindi files have not been checked by a native speaker.
 
 A `Content-Security-Policy` needs only to allow the script itself: no inline styles, HTML strings or remote files are used.
 
 ## Decisions made for the owner to confirm
 
-These were chosen on the cautious side while building version 0.2. Each is easy to change.
+These were chosen on the cautious side while building versions 0.2 to 0.4. Each is easy to change.
 
 | Decision | What was chosen | The alternative |
 | --- | --- | --- |
-| Languages | No translations are bundled. Sites supply their own wording through `text`. | Ship reviewed translations in the file, which needs a native speaker for each language |
+| Languages | Four language files, separate and marked as not checked by a native speaker | Have each one reviewed, or leave them out until then |
 | Report language | Report headings, environment labels and marks such as `[email]` stay in English whatever `text` says | Let `text` change the report too |
 | Wrong name in `text` | Ignored, with a console warning | Refuse to start |
-| Which trackers | GitHub and GitLab by name, and a link template for everything else | Name more trackers, such as Gitea or Forgejo |
-| How many trackers | One per page. Setting two is refused. | Let the reporter choose between several |
-| Tracker addresses | `https://` only | Also allow `http://` for trackers on an internal network |
+| Which trackers | GitHub, GitLab, and Gitea or Forgejo by name, and a link template for everything else | Name more trackers |
+| Tracker addresses | `https://`, and `http://` only for names and addresses that exist inside a network | `https://` only |
 | GitLab link | `/-/issues/new` with `issue[title]` and `issue[description]`, which older GitLab versions also accept | The newer `/-/work_items/new` address |
 | Link length | 7,500 characters for every tracker, the limit already used for GitHub | A limit per tracker |
 | Site details | Text, numbers and true or false only; 20 entries; about 300 characters each; names that look secret are hidden; the reporter can remove each one | Allow nested data, or make some entries impossible to remove |
@@ -426,9 +459,8 @@ These were chosen on the cautious side while building version 0.2. Each is easy 
 | Text on screenshots | Masked like other typed text, 80 characters at most, one colour and size | Leave it unmasked, or offer colours and sizes |
 | Crop | The last crop drawn is the one used; boxes under 16 pixels are ignored | Several crops, or no lower limit |
 | IP addresses | Hidden as `[ip]`, as they can point to a person. Version numbers and `127.0.0.1` stay | Keep them, which helps when debugging network problems |
-| Version | `0.2.1`, not tagged or published | Another number |
-
-**Not built: history that survives a page reload.** It would keep masked entries in the browser's session storage. Today nothing is stored anywhere, and the README and docs say so. That promise is the owner's to change.
+| History across pages | Off unless the site sets `keepOnReload` | On for everyone, which would leave masked entries on the device |
+| Version | `0.4.0`, not tagged or published | Another number |
 
 ## Compared with other tools
 
@@ -442,7 +474,7 @@ If you need a triage inbox, video or replay, use one of those.
 
 ## Documentation
 
-The [`docs`](docs/index.html) folder holds a small static site: an overview, a reference for the embed snippet, settings and JavaScript API, and the report format with a [JSON Schema](docs/report.schema.json). MaskedBug has no HTTP API, so there is no API specification beyond that.
+The [`docs`](docs/index.html) folder holds a small static site: an overview, a reference for the embed snippet, settings and JavaScript API, and the report format with a [JSON Schema](docs/report.schema.json). MaskedBug has no HTTP API, so there is no API specification beyond that. What changed in each version is in the [changelog](CHANGELOG.md).
 
 ## Development
 
@@ -466,6 +498,9 @@ The tests check masking in each output, that wrapped functions behave as before 
 | --- | --- |
 | `src/mask.js` | The masking rules |
 | `src/recorder.js` | Wrapping of `console`, `fetch` and `XMLHttpRequest`, error and click listeners |
+| `src/lang/` | The German, Spanish, French and Hindi texts |
+| `src/cover.js` | Finds what to black out in a capture of the page's own tab |
+| `src/store.js` | Carries entries over to the next page, when a site asks for it |
 | `src/report.js` | Builds the report, Markdown, JSON and the issue links, and reads site details |
 | `src/widget.js`, `src/editor.js`, `src/styles.js` | The dialog, the screenshot editor and their styles |
 | `src/strings.js` | Every text the dialog shows, with its name |

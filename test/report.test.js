@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createMasker } from '../src/mask.js';
 import { describe, describeArgs } from '../src/recorder.js';
-import { buildReport, readContext, createTracker, issueLink, toMarkdown, toJSON, githubIssue, LINK_LIMIT } from '../src/report.js';
+import { buildReport, readContext, createTrackers, issueLink, toMarkdown, toJSON, githubIssue, LINK_LIMIT } from '../src/report.js';
 import { fitText } from '../src/editor.js';
 import { TEXT, createText } from '../src/strings.js';
 import { sampleReport } from './sample.js';
@@ -122,6 +122,8 @@ test('site details reach every output, masked again, and are left out when empty
   assert.doesNotMatch(toMarkdown(sample()), /Details from the site/);
 });
 
+const createTracker = (options) => createTrackers(options)[0];
+
 test('trackers: GitLab and a link template build the right address', () => {
   const r = sample();
   const lab = issueLink(r, createTracker({ gitlab: 'team/sub/shop' }));
@@ -134,7 +136,22 @@ test('trackers: GitLab and a link template build the right address', () => {
   assert.equal(new URL(link.url).searchParams.get('body'), link.body);
   assert.equal(new URL(link.url).searchParams.get('x'), '$');
   for (const p of PRIVATE) assert.ok(!decodeURIComponent(link.url + lab.url).includes(p));
-  assert.equal(createTracker({}), null);
+  assert.deepEqual(createTrackers({}), []);
+});
+
+test('trackers: Gitea, Forgejo and Codeberg, several at once, and http only on an internal network', () => {
+  const [berg] = createTrackers({ gitea: 'a/b' });
+  assert.deepEqual([berg.name, berg.place], ['Codeberg', 'codeberg.org/a/b']);
+  const own = createTracker({ gitea: 'a/b.c', giteaHost: 'https://git.example.org/forge/' });
+  assert.deepEqual([own.name, own.place], ['git.example.org', 'git.example.org/forge/a/b.c']);
+  const issue = issueLink(sample(), own);
+  assert.ok(issue.url.startsWith('https://git.example.org/forge/a/b.c/issues/new?title='));
+  assert.equal(new URL(issue.url).searchParams.get('body'), issue.body);
+  assert.deepEqual(createTrackers({ issueUrl: 'https://t.example/n?b={body}', gitea: 'a/b', repo: 'a/b', gitlab: 'a/b' }).map((t) => t.name), ['GitHub', 'GitLab', 'Codeberg', 't.example']);
+  for (const host of ['localhost:3000', 'git', 'git.internal', 'forge.local', '10.1.2.3', '192.168.0.9:8080', '172.16.5.5', '[::1]:3000']) {
+    assert.equal(createTracker({ gitea: 'a/b', giteaHost: `http://${host}` }).place, `${host}/a/b`);
+    assert.ok(createTracker({ gitlab: 'a/b', gitlabHost: `http://${host}` }).link('t', 'b').startsWith(`http://${host}/a/b/-/issues/new`));
+  }
 });
 
 test('trackers: a long report still fits, whatever the tracker', () => {
@@ -150,12 +167,13 @@ test('trackers: a long report still fits, whatever the tracker', () => {
 
 test('trackers: wrong settings are refused', () => {
   const bad = [
-    { repo: 'a/b', gitlab: 'a/b' }, { repo: 'a/b', issueUrl: 'https://t.example/?b={body}' }, { repo: 'nope' }, { gitlab: 'one' }, { gitlab: '/a/b' }, { gitlab: 'a/../b' }, { gitlab: 'a/b?x=1' },
+    { repo: 'nope' }, { repo: 'a/b', gitlab: 'one' }, { gitea: 'one' }, { gitea: 'a/..' }, { gitea: 'a/b/c' }, { gitea: 'a/b', giteaHost: 'http://git.example.org' },
+    ...['10.0.0.1.example.org', '8.8.8.8', '172.32.0.1', 'localhost.example.org', 'internal.example.com'].map((name) => ({ gitea: 'a/b', giteaHost: `http://${name}` })), { gitlab: 'one' }, { gitlab: '/a/b' }, { gitlab: 'a/../b' }, { gitlab: 'a/b?x=1' },
     { gitlab: 'a/b', gitlabHost: 'http://git.example.org' }, { gitlab: 'a/b', gitlabHost: 'git.example.org' }, { gitlab: 'a/b', gitlabHost: 'https://git.example.org/?x=1' },
     { issueUrl: 'http://t.example/n?b={body}' }, { issueUrl: 'javascript:alert(1)//?{body}' }, { issueUrl: 'data:text/html,x?{body}' }, { issueUrl: 'https://t.example/n?title={title}' },
     { issueUrl: 'https://t.example/{body}?a=1' }, { issueUrl: 'https://t.example/n?b={body}#frag' }, { issueUrl: '//t.example/n?b={body}' }, { issueUrl: 'https://u:p@t.example/n?b={body}' },
   ];
-  for (const options of bad) assert.throws(() => createTracker(options), /^Error: MaskedBug: /, JSON.stringify(options));
+  for (const options of bad) assert.throws(() => createTrackers(options), /^Error: MaskedBug: /, JSON.stringify(options));
 });
 
 test('own wording: replacements, placeholders and wrong keys', () => {

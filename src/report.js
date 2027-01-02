@@ -93,34 +93,45 @@ export function isRepo(repo) {
   return /^[\w-]+\/[\w.-]+$/.test(repo || '');
 }
 
-function httpsAddress(value, what) {
+/** Names and addresses that only exist inside a network or on this computer. */
+const INTERNAL = /^(localhost|[\w-]+|.+\.(localhost|local|internal|intranet|lan|corp|home|home\.arpa|test)|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|\[::1\]|\[f[cd][0-9a-f:]+\])$/;
+
+/** A link carries the whole report, so it has to be https, except on an internal network. */
+function address(value, what) {
   let url;
   try { url = new URL(value); } catch { url = null; }
-  if (!url || url.protocol !== 'https:' || url.username || url.search || url.hash) throw new Error(`MaskedBug: ${what} must be an https:// address`);
+  const safe = url && (url.protocol === 'https:' || (url.protocol === 'http:' && INTERNAL.test(url.hostname)));
+  if (!safe || url.username || url.search || url.hash) throw new Error(`MaskedBug: ${what} must be an https:// address, or http:// for a server on your own network`);
   return url;
 }
 
-/** Where prefilled issues go: GitHub, GitLab, or any tracker that takes a title and body in a link. */
-export function createTracker({ repo, gitlab, gitlabHost, issueUrl, issueLabel } = {}) {
-  const given = [repo, gitlab, issueUrl].filter(Boolean);
-  if (!given.length) return null;
-  if (given.length > 1) throw new Error('MaskedBug: set only one of repo, gitlab and issueUrl');
+const baseOf = (url) => url.origin + url.pathname.replace(/\/+$/, '');
+
+/** Where prefilled issues go: GitHub, GitLab, Gitea or Forgejo, and any tracker that takes a title and body in a link. */
+export function createTrackers({ repo, gitlab, gitlabHost, gitea, giteaHost, issueUrl, issueLabel } = {}) {
+  const list = [];
   if (repo) {
     if (!isRepo(repo)) throw new Error('MaskedBug: repo must look like "owner/name"');
-    return { name: 'GitHub', place: `github.com/${repo}`, link: (title, body) => `https://github.com/${repo}/issues/new?title=${title}&body=${body}` };
+    list.push({ name: 'GitHub', place: `github.com/${repo}`, link: (title, body) => `https://github.com/${repo}/issues/new?title=${title}&body=${body}` });
   }
   if (gitlab) {
     if (!/^[\w.-]+(\/[\w.-]+)+$/.test(gitlab) || /(^|\/)\.+(\/|$)/.test(gitlab)) throw new Error('MaskedBug: gitlab must look like "group/project"');
-    const host = httpsAddress(gitlabHost || 'https://gitlab.com', 'gitlabHost');
-    const base = host.origin + host.pathname.replace(/\/+$/, '');
-    return { name: 'GitLab', place: `${base.slice(8)}/${gitlab}`, link: (title, body) => `${base}/${gitlab}/-/issues/new?issue%5Btitle%5D=${title}&issue%5Bdescription%5D=${body}` };
+    const host = address(gitlabHost || 'https://gitlab.com', 'gitlabHost');
+    list.push({ name: 'GitLab', place: `${host.host}${baseOf(host).slice(host.origin.length)}/${gitlab}`, link: (title, body) => `${baseOf(host)}/${gitlab}/-/issues/new?issue%5Btitle%5D=${title}&issue%5Bdescription%5D=${body}` });
   }
-  const template = String(issueUrl);
-  const [address, query = ''] = template.split('?');
-  if (!query.includes('{body}') || /\{(title|body)\}/.test(address) || template.includes('#')) throw new Error('MaskedBug: issueUrl needs {body} after the "?", for example https://tracker.example/new?title={title}&body={body}');
-  const url = httpsAddress(address, 'issueUrl');
-  const name = String(issueLabel || url.hostname).slice(0, 40);
-  return { name, place: url.hostname, link: (title, body) => template.replace(/\{(title|body)\}/g, (whole, part) => (part === 'title' ? title : body)) };
+  if (gitea) {
+    if (!isRepo(gitea) || /\/\.+$/.test(gitea)) throw new Error('MaskedBug: gitea must look like "owner/name"');
+    const host = address(giteaHost || 'https://codeberg.org', 'giteaHost');
+    list.push({ name: giteaHost ? host.hostname : 'Codeberg', place: `${host.host}${baseOf(host).slice(host.origin.length)}/${gitea}`, link: (title, body) => `${baseOf(host)}/${gitea}/issues/new?title=${title}&body=${body}` });
+  }
+  if (issueUrl) {
+    const template = String(issueUrl);
+    const [start, query = ''] = template.split('?');
+    if (!query.includes('{body}') || /\{(title|body)\}/.test(start) || template.includes('#')) throw new Error('MaskedBug: issueUrl needs {body} after the "?", for example https://tracker.example/new?title={title}&body={body}');
+    const url = address(start, 'issueUrl');
+    list.push({ name: String(issueLabel || url.hostname).slice(0, 40), place: url.hostname, link: (title, body) => template.replace(/\{(title|body)\}/g, (whole, part) => (part === 'title' ? title : body)) });
+  }
+  return list;
 }
 
 /** A prefilled "new issue" link. Drops the oldest entries first when it is too long. */
@@ -149,5 +160,5 @@ export function issueLink(report, tracker, limit = LINK_LIMIT) {
 
 export function githubIssue(report, repo, limit) {
   if (!isRepo(repo)) throw new Error('MaskedBug: repo must look like "owner/name"');
-  return issueLink(report, createTracker({ repo }), limit);
+  return issueLink(report, createTrackers({ repo })[0], limit);
 }

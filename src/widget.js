@@ -1,9 +1,11 @@
 import { h } from './dom.js';
 import css from './styles.js';
+import { privateBoxes } from './cover.js';
+import { privateList } from './recorder.js';
 import { environment } from './environment.js';
 import { createEditor, captureFrame, readImage } from './editor.js';
 import { buildReport, readContext, toMarkdown, toJSON, issueLink, formatEvent } from './report.js';
-import { createText } from './strings.js';
+import { createText, languageOf } from './strings.js';
 import { zip } from './zip.js';
 
 let copies = 0;
@@ -12,11 +14,16 @@ let copies = 0;
 const MARK = /(\[(?:email|number|token|hidden|id|ip|key|private(?: element)?)\])/;
 const taped = (line) => line.split(MARK).map((part, i) => (i % 2 ? h('span', { class: 'tape' }, part) : part));
 
-export function createWidget({ masker, recorder, options, host, tracker }) {
-  const { onSubmit, submitLabel, label, button = true, text, context } = options;
+const named = (tracker) => ({ tracker: tracker.name, place: tracker.place });
+const imagesIn = (data) => [...(data ? data.files : [])].filter((f) => f.type.startsWith('image/'));
+
+export function createWidget({ masker, recorder, options, host, trackers }) {
+  const { onSubmit, submitLabel, label, button = true, text, lang, context, privateSelector } = options;
+  const words = lang && languageOf(lang);
+  // For screen readers, which would otherwise read the dialog in the language of the page.
+  if (words || !text) host.lang = words ? lang : 'en';
   // `label` and `submitLabel` are the older, shorter way to set these two.
-  const t = createText({ ...text, ...(label && { button: String(label) }), ...(submitLabel && { send: String(submitLabel) }) });
-  const named = tracker && { tracker: tracker.name, place: tracker.place };
+  const t = createText({ ...words, ...text, ...(label && { button: String(label) }), ...(submitLabel && { send: String(submitLabel) }) });
   const root = host.attachShadow({ mode: 'open' });
   try {
     // Works under a strict style-src, where a <style> element would be blocked.
@@ -32,6 +39,7 @@ export function createWidget({ masker, recorder, options, host, tracker }) {
   const removed = new Set();
   let shots = [];
   let shotNumber = 0;
+  let waiting = [];
   let created = Date.now();
 
   const live = h('div', { class: 'sr', role: 'status' });
@@ -42,24 +50,25 @@ export function createWidget({ masker, recorder, options, host, tracker }) {
   const launcher = h('button', { type: 'button', class: 'launch', 'aria-haspopup': 'dialog', onclick: () => open() }, t('button'));
   const title = h('input', { type: 'text', maxlength: '200', autocomplete: 'off', oninput: refresh });
   const description = h('textarea', { rows: '4', oninput: refresh });
-  const file = h('input', { type: 'file', accept: 'image/*', class: 'sr', tabindex: '-1', 'aria-hidden': 'true', onchange: attach });
+  const file = h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'sr', tabindex: '-1', 'aria-hidden': 'true', onchange: attach });
   const shotList = h('div', { class: 'shots' });
   const items = h('ul', { 'aria-label': t('details'), tabindex: '-1' });
   const restore = h('button', { type: 'button', onclick() { removed.clear(); renderItems(); refresh(); items.focus(); } }, t('restore'));
   const format = h('select', { onchange: refresh },
     h('option', { value: 'markdown' }, t('markdown')), h('option', { value: 'json' }, t('json')),
-    tracker && h('option', { value: 'issue' }, t('issueOption', named)));
+    ...trackers.map((tracker, i) => h('option', { value: `issue${i}` }, t('issueOption', named(tracker)))));
+  const chosen = () => trackers[format.value.slice(5)];
   const output = h('textarea', { class: 'out', readonly: true, rows: '10', 'aria-label': t('previewText') });
   const note = h('p', { class: 'hint' });
   const canCapture = Boolean(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
   const captureButton = h('button', { type: 'button', onclick: capture }, t('capture'));
   const attachButton = h('button', { type: 'button', onclick: () => file.click() }, t('attach'));
-  const issueButton = tracker && h('button', { type: 'button', onclick: openIssue }, t('issueButton', named));
+  const issueButtons = trackers.map((tracker, i) => h('button', { type: 'button', onclick: () => openIssue(i) }, t('issueButton', named(tracker))));
   const sendButton = onSubmit && h('button', { type: 'button', class: 'primary', onclick: send }, t('send'));
 
   const copyButton = h('button', { type: 'button', onclick: copy }, t('copy'));
   // One main way out: the site's own, else the tracker, else the clipboard.
-  (sendButton || issueButton || copyButton).classList.add('primary');
+  (sendButton || issueButtons[0] || copyButton).classList.add('primary');
   const form = h('main', {},
     h('label', {}, t('title'), title),
     h('label', {}, t('description'), description),
@@ -67,6 +76,7 @@ export function createWidget({ masker, recorder, options, host, tracker }) {
       h('h3', {}, t('screenshots')),
       h('p', { class: 'hint' }, t('screenshotsHint')),
       h('div', { class: 'row' }, canCapture && captureButton, attachButton, file),
+      h('p', { class: 'hint' }, t('attachHint')),
       shotList),
     h('section', {},
       h('div', { class: 'row between' }, h('h3', {}, t('details')), restore),
@@ -82,7 +92,7 @@ export function createWidget({ masker, recorder, options, host, tracker }) {
         h('button', { type: 'button', onclick: () => save(new Blob([toMarkdown(report())], { type: 'text/markdown' }), 'md') }, t('saveMarkdown')),
         h('button', { type: 'button', onclick: () => save(new Blob([toJSON(report())], { type: 'application/json' }), 'json') }, t('saveJson')),
         h('button', { type: 'button', onclick: async () => save(zipOf(report()), 'zip') }, t('saveZip')),
-        issueButton),
+        ...issueButtons),
       status));
   const editorSlot = h('main', { hidden: true });
   const heading = h('h2', { id: `${uid}-title` }, t('button'));
@@ -94,6 +104,24 @@ export function createWidget({ masker, recorder, options, host, tracker }) {
     if (e.target === dialog && !editorSlot.hidden) { e.preventDefault(); leaveEditor(); }
   });
   dialog.addEventListener('close', () => { if (button && !host.hidden) launcher.focus(); });
+  dialog.addEventListener('paste', (e) => {
+    const images = imagesIn(e.clipboardData);
+    // Copied text can come with a picture of itself; the text wins.
+    if (!images.length || e.clipboardData.types.includes('text/plain')) return;
+    e.preventDefault();
+    take(images);
+  });
+  // Without this, dropping a file would make the browser leave the page.
+  for (const type of ['dragenter', 'dragover', 'dragleave', 'drop']) {
+    dialog.addEventListener(type, (e) => {
+      if (!e.dataTransfer || !e.dataTransfer.types.includes('Files')) return;
+      e.preventDefault();
+      dialog.classList.toggle('drop', type === 'dragenter' || type === 'dragover');
+      if (type !== 'drop') return;
+      const images = imagesIn(e.dataTransfer);
+      if (images.length) take(images); else say(t('imageUnreadable'), true);
+    });
+  }
   // Keep typing in the widget away from the page's own keyboard shortcuts.
   for (const type of ['keydown', 'keyup', 'keypress', 'input', 'paste']) host.addEventListener(type, (e) => e.stopPropagation());
   root.append(...[button && launcher, dialog].filter(Boolean));
@@ -115,12 +143,12 @@ export function createWidget({ masker, recorder, options, host, tracker }) {
   function refresh() {
     const r = report();
     note.textContent = '';
-    const asIssue = format.value === 'issue';
-    if (asIssue) {
+    const tracker = chosen();
+    if (tracker) {
       const issue = issueLink(r, tracker);
       output.value = `${issue.title}\n\n${issue.body}`;
       note.textContent = [
-        t('issuePublic', named),
+        t('issuePublic', named(tracker)),
         issue.omitted && t('issueOmitted', { n: issue.omitted }),
         issue.shortened && t('issueShortened'),
         r.screenshots.length && t('issueImages'),
@@ -129,7 +157,7 @@ export function createWidget({ masker, recorder, options, host, tracker }) {
       output.value = format.value === 'json' ? toJSON(r) : toMarkdown(r);
       if (r.screenshots.length) note.textContent = t(onSubmit ? 'shotsInZipAndSend' : 'shotsInZip');
     }
-    if (issueButton) issueButton.textContent = t(asIssue ? 'issueContinue' : 'issueButton', named);
+    issueButtons.forEach((b, i) => { b.textContent = t(trackers[i] === tracker ? 'issueContinue' : 'issueButton', named(trackers[i])); });
   }
 
   function renderItems() {
@@ -170,9 +198,9 @@ export function createWidget({ masker, recorder, options, host, tracker }) {
     }));
   }
 
-  function edit(base) {
+  function edit(base, covers) {
     const editor = createEditor({
-      base, announce, t,
+      base, covers, announce, t,
       mask: (value, limit) => masker.text(value, limit),
       onCancel: leaveEditor,
       async onDone(canvas) {
@@ -191,6 +219,7 @@ export function createWidget({ masker, recorder, options, host, tracker }) {
     heading.textContent = t('editTitle');
     dialog.scrollTop = 0;
     editor.focusTarget.focus();
+    if (covers && covers.length) announce(t('covered', { n: covers.length }));
   }
 
   function leaveEditor() {
@@ -199,28 +228,46 @@ export function createWidget({ masker, recorder, options, host, tracker }) {
     form.hidden = false;
     heading.textContent = t('button');
     attachButton.focus();
+    nextImage();
   }
 
   async function capture() {
     say('');
-    let base;
+    let frame;
     host.hidden = true;
     dialog.close();
-    try { base = await captureFrame(); } catch (e) {
+    try { frame = await captureFrame(() => privateBoxes(window, masker, privateList(privateSelector))); } catch (e) {
       say(t(e && e.name === 'NotAllowedError' ? 'captureDenied' : 'captureFailed'), true);
     }
     host.hidden = false;
     if (!host.isConnected) return;
     dialog.showModal();
-    if (base) edit(base); else attachButton.focus();
+    if (frame) edit(frame.picture, frame.covers); else attachButton.focus();
   }
 
-  async function attach() {
-    const [picked] = file.files;
+  function attach() {
+    const picked = [...file.files];
     file.value = '';
-    if (!picked) return;
+    take(picked);
+  }
+
+  /** Images are edited one after the other, so each one is looked at before it is kept. */
+  function take(images) {
+    if (!images.length) return;
     say('');
-    try { edit(await readImage(picked)); } catch { say(t('imageUnreadable'), true); }
+    const idle = !waiting.length && editorSlot.hidden;
+    waiting.push(...images);
+    if (idle) nextImage();
+  }
+
+  async function nextImage() {
+    const [next] = waiting;
+    if (!next || !editorSlot.hidden) return;
+    let base;
+    try { base = await readImage(next); } catch { /* said below */ }
+    waiting.shift();
+    if (base) edit(base);
+    else { say(t('imageUnreadable'), true); nextImage(); }
   }
 
   function zipOf(r, pictures = shots) {
@@ -252,17 +299,18 @@ export function createWidget({ masker, recorder, options, host, tracker }) {
     }
   }
 
-  function openIssue() {
+  function openIssue(i) {
+    const tracker = trackers[i];
     // First press shows the exact issue text; the second one opens the tracker.
-    if (format.value !== 'issue') {
-      format.value = 'issue';
+    if (chosen() !== tracker) {
+      format.value = `issue${i}`;
       refresh();
       output.focus();
-      say(t('issueCheck', named));
+      say(t('issueCheck', named(tracker)));
       return;
     }
     window.open(issueLink(report(), tracker).url, '_blank', 'noopener');
-    say(t('issueOpened', named));
+    say(t('issueOpened', named(tracker)));
   }
 
   async function send() {

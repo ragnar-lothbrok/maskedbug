@@ -1,8 +1,10 @@
 # MaskedBug
 
-A "Report a bug" button for your website. It masks private-looking data, shows the reporter everything before it is shared, and needs no server.
+MaskedBug is a free, open source bug report widget for websites: one script tag adds a "Report a bug" button. Visitors rarely say which request failed or what the console showed, and most tools that record it send the data to another company. MaskedBug fills in the recent errors, failed requests and clicks itself, masks private data such as emails, tokens and card numbers, and lets the visitor read everything before sharing. It needs no server, so it suits small sites, documentation sites, open source projects and teams that must keep visitor data in the browser.
 
 **[Try the demo](https://ragnar-lothbrok.github.io/maskedbug/)** · [How to use it](#how-to-use-it) · [Architecture and design](#architecture-and-design) · [Run it locally](#run-it-locally) · [Documentation](docs/index.html) · [Contributing](CONTRIBUTING.md)
+
+![The demo page: a pencil drawing of a pinned beetle with tape over its eyes, surrounded by labels for a console message, an error, a request, a click and a private part](docs/screenshots/desktop-light.png)
 
 Someone hits a problem, presses the button, and gets a report with recent errors, failed requests and clicks already filled in. They can remove any line, black out parts of a screenshot, then copy the report, save it, open a prefilled issue on GitHub, GitLab or another tracker, or send it to an address you choose.
 
@@ -49,7 +51,7 @@ It is not a triage inbox, and it does not record video or replay sessions.
    <script src="/maskedbug.min.js" data-mask="CUST-\d+"></script>
    ```
 
-The file is about 37 KB, or 16 KB gzipped, with no dependencies.
+The file is about 39 KB, or 16 KB gzipped, with no dependencies.
 
 ### What your visitors do
 
@@ -224,7 +226,7 @@ You need Git, and Node.js 24 with npm. The tests also need about 1 GB of disk sp
    ```
 
    It prints `http://127.0.0.1:4178/` and keeps running.
-4. Open `http://127.0.0.1:4178/` in a browser. You should see the demo page with a "Report a bug" button in the bottom right corner. Press the buttons under "Make something go wrong", then open the reporter to see what was kept. The documentation is at `http://127.0.0.1:4178/docs/`. There is no sign-in.
+4. Open `http://127.0.0.1:4178/` in a browser. You should see the demo page with a "Report a bug" button in the bottom right corner. Press the buttons around the beetle, then open the reporter to see what was kept. The documentation is at `http://127.0.0.1:4178/docs/`. There is no sign-in.
 5. If you change anything in `src`, rebuild and reload the page. The demo uses the built file, which is already in the repository, so you only need this after a change.
 
    ```bash
@@ -246,7 +248,7 @@ npx playwright install chromium firefox webkit
 npm test
 ```
 
-`npm test` builds, runs the unit tests, which end with `fail 0`, and then the browser tests, which end with a line such as `88 passed`. Two browser tests are skipped outside Chromium. The browser tests start and stop their own server.
+`npm test` builds, runs the unit tests, which end with `fail 0`, and then the browser tests, which end with a line such as `115 passed`. Two browser tests are skipped outside Chromium. The browser tests start and stop their own server.
 
 **Stop it.** Press Ctrl+C in the terminal where the server is running. Nothing else is left running, and nothing is stored outside the project folder except the test browsers that Playwright downloaded.
 

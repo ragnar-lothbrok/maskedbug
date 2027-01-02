@@ -374,3 +374,13 @@ test('demo page loads cleanly from the script tag', async ({ page }) => {
   await expect(page.getByRole('dialog')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('the dialog has exactly one main button', async ({ page }) => {
+  await page.goto('/');
+  const main = await page.evaluate(() => [{}, { repo: 'a/b' }, { repo: 'a/b', onSubmit() {} }].map((options) => {
+    MaskedBug.init().destroy();
+    MaskedBug.init(options).open();
+    return [...document.querySelector('[data-maskedbug]').shadowRoot.querySelectorAll('.row .primary')].map((n) => n.textContent);
+  }));
+  expect(main).toEqual([['Copy text'], ['GitHub issue\u2026'], ['Send']]);
+});

@@ -1,0 +1,72 @@
+/* The demo page only: the specimen plate and the masking bench. Colours come from style.css. */
+.demo .wrap{max-width:1240px}
+.demo main{padding-top:26px}
+.demo main>p,.demo main>ol{max-width:72ch}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px 32px}
+.top h1{font-size:clamp(29px,3.6vw,46px)}
+.top .lead{margin:0;max-width:60ch}
+button,.tag input,textarea{font:16px/1.4 var(--serif);color:var(--ink)}
+button{min-height:42px;padding:6px 14px;background:var(--paper);border:1.5px solid var(--ink);border-radius:var(--corner);cursor:pointer}
+button:hover{background:var(--code)}
+button.main{min-height:52px;padding:8px 24px;font-size:19px;font-weight:700;background:var(--moss);border-color:var(--moss);color:var(--on-moss)}
+button.main:hover{filter:brightness(1.1)}
+
+.plate{margin-top:20px;border:1.5px solid var(--pencil);outline:1px solid var(--line);outline-offset:4px;padding:10px 20px 14px}
+.plate h2{margin:0;border:0;padding:0;font-size:18px;display:flex;flex-wrap:wrap;gap:0 8px}
+#count{margin-left:auto;font:15px var(--type);color:var(--soft)}
+.specimen{display:grid;grid-template-columns:minmax(0,1fr) 360px minmax(0,1fr)}
+.specimen ul{list-style:none;margin:0;padding:0;display:grid;grid-auto-rows:1fr;max-width:none}
+.beetle{width:360px;height:480px;align-self:center;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.leaders{stroke:var(--pencil);stroke-width:1.2;stroke-dasharray:5 4}
+.part{fill:var(--paper);transition:fill var(--quick)}
+g.part{fill:none;stroke-width:3.5;transition:stroke-width var(--quick)}
+.hatch{stroke:var(--pencil);stroke-width:1.2}
+.feelers circle{fill:var(--ink)}
+.part.on[data-part=console],.part.on[data-part=request]{fill:var(--moss)}
+.part.on[data-part=private]{fill:var(--tape)}
+.part.on[data-part=error]{fill:var(--pin)}
+g.part.on{stroke-width:7}
+.strip path:first-child{fill:var(--tape);stroke:#6b5636;stroke-width:1.2}
+.strip path:last-child{stroke:#6b5636;stroke-width:.8;opacity:.6}
+.pinned circle:first-child{fill:var(--pin);stroke-width:1.5}
+.pinned circle:last-child{fill:#fff;stroke:none}
+
+/* A specimen label. Dashed and empty until something is caught. */
+.tag{align-self:center;position:relative;margin:0;padding:10px 14px 12px;background:transparent;border:1.5px dashed var(--pencil)}
+.tag::after{content:"";position:absolute;top:calc(50% - 6px);width:12px;height:12px;border-radius:50%;background:var(--paper);border:1.5px solid var(--pencil)}
+.left .tag::after{right:-7px}.right .tag::after{left:-7px}
+.tag.on{background:var(--card);border-style:solid;border-color:var(--ink)}
+.tag.on::after{background:var(--pin);border-color:var(--ink)}
+.tag h3{margin:0;font-size:18px;font-style:italic}
+.tag p{margin:2px 0 10px;color:var(--soft);font-size:16px;line-height:1.45;overflow-wrap:anywhere}
+.tag.on p{font:14px/1.5 var(--type);color:var(--ink)}
+.tag input{width:100%;min-height:42px;padding:6px 10px;background:var(--card);border:1.5px solid var(--ink);border-radius:var(--corner)}
+::placeholder{color:var(--soft);opacity:1}
+
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
+.pair label,.over{font-style:italic;color:var(--soft);margin:0}
+#raw,#kept{display:block;width:100%;height:226px;overflow:auto;margin-top:4px;padding:0 14px;border:1.5px solid var(--ink);border-radius:var(--corner);font:15px/32px var(--type);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;background:repeating-linear-gradient(var(--card) 0 31px,var(--line) 31px 32px) local}
+#raw{resize:none}
+#kept{border-style:dashed}
+#tally{margin:10px 0 0;color:var(--soft)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 36px}
+
+@media (max-width:1060px){
+  .specimen{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+  .specimen .beetle{grid-column:1/-1;grid-row:1;justify-self:center;width:240px;height:290px}
+  .specimen ul{grid-auto-rows:auto;gap:14px;align-content:start}
+  .leaders{display:none}
+  .left .tag::after,.right .tag::after{top:-7px;left:calc(50% - 6px);right:auto}
+  .tag{align-self:stretch}
+}
+@media (max-width:640px){
+  .top{grid-template-columns:minmax(0,1fr)}
+  .demo main{padding:20px 14px 40px 26px}
+  .demo main::before{left:10px}
+  .top .main{width:100%}
+  .plate{padding:10px 12px 14px}
+  #count{margin:0;width:100%}
+  .specimen,.pair,.two{grid-template-columns:minmax(0,1fr)}
+  .specimen .beetle{width:190px;height:220px}
+  .pair{gap:16px}
+}

@@ -3,17 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MaskedBug: overview</title>
-<meta name="description" content="What MaskedBug is, who it is for, what it collects and how the parts fit together.">
-<link rel="icon" href="../icon.svg">
+<title>Bug report widget guide: how it works | MaskedBug</title>
+<meta name="description" content="How a bug report button works without a server: what it records, how private data is masked, and how to run the open source widget on your computer.">
+<link rel="canonical" href="https://ragnar-lothbrok.github.io/maskedbug/docs/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MaskedBug">
+<meta property="og:title" content="Bug report widget guide: how it works | MaskedBug">
+<meta property="og:description" content="How a bug report button works without a server: what it records, how private data is masked, and how to run the open source widget on your computer.">
+<meta property="og:url" content="https://ragnar-lothbrok.github.io/maskedbug/docs/">
+<meta property="og:image" content="https://ragnar-lothbrok.github.io/maskedbug/docs/screenshots/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A pencil drawing of a pinned beetle with masking tape over its eyes, next to a masked bug report">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Bug report widget guide: how it works | MaskedBug">
+<meta name="twitter:description" content="How a bug report button works without a server: what it records, how private data is masked, and how to run the open source widget on your computer.">
+<meta name="twitter:image" content="https://ragnar-lothbrok.github.io/maskedbug/docs/screenshots/preview.png">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="wrap">
-<header><a class="brand" href="index.html"><img src="../icon.svg" alt="">MaskedBug docs</a><nav aria-label="Documentation"><a href="index.html" aria-current="page">Overview</a><a href="reference.html">Reference</a><a href="report-format.html">Report format</a><a href="index.html#run-locally">Run it locally</a><a href="../index.html">Live demo</a><a href="https://github.com/ragnar-lothbrok/maskedbug">Source</a></nav></header>
+<header><a class="brand" href="index.html"><img src="../icon.svg" alt="">MaskedBug docs</a><div class="bar"><nav aria-label="Documentation"><a href="index.html" aria-current="page">Overview</a><a href="reference.html">Reference</a><a href="report-format.html">Report format</a><a href="index.html#run-locally">Run it locally</a><a href="../index.html">Live demo</a><a href="https://github.com/ragnar-lothbrok/maskedbug">Source</a></nav><fieldset class="theme"><legend>Colours</legend><label><input type="radio" name="theme" autocomplete="off" id="theme-auto" checked>Auto</label><label><input type="radio" name="theme" autocomplete="off" id="theme-light">Light</label><label><input type="radio" name="theme" autocomplete="off" id="theme-dark">Dark</label></fieldset></div></header>
 <main>
 
-<h1>A bug report button with no server behind it</h1>
+<h1>How a bug report button works without a server</h1>
 <p class="lead">MaskedBug adds a “Report a bug” button to a website with one script tag. It keeps the last few minutes of errors, failed requests and clicks in the page, masks private-looking data, and shows the visitor the whole report so they can remove lines before sharing it.</p>
 <p><a href="../index.html">Try the live demo</a> · <a href="reference.html">Add it to your site</a> · <a href="#run-locally">Run it locally</a> · <a href="report-format.html">See a finished report</a> · <a href="https://github.com/ragnar-lothbrok/maskedbug#architecture-and-design">Architecture and design</a></p>
 
@@ -27,13 +41,13 @@
 
 <h2>Main features</h2>
 <ul class="cards">
-<li><strong>Recent history, already filled in</strong>Console messages, uncaught errors, failed or slow requests and clicks from the last five minutes.</li>
-<li><strong>Masking by default</strong>Email addresses, tokens, passwords, long ids and long numbers are replaced before anything is stored.</li>
-<li><strong>Review before sharing</strong>The visitor sees the exact text and can remove any line.</li>
-<li><strong>Screenshots with real blackouts</strong>Capture the screen or attach an image, then use six tools: black out, arrow, box, pen, text and crop. Blackouts replace the pixels, and cropped-away parts are not saved.</li>
-<li><strong>Several ways out</strong>Copy, save as Markdown, JSON or zip, open a prefilled issue on GitHub, GitLab or another tracker, or hand the report to your own code.</li>
-<li><strong>Fits your site</strong>Add your own details, such as the app version, and replace any text in the dialog with your own wording or language.</li>
-<li><strong>Light on the page</strong>One file of about 37 KB with no dependencies, in a shadow root, usable with keyboard and screen reader.</li>
+<li><strong>Recent history, already filled in</strong><span>Console messages, uncaught errors, failed or slow requests and clicks from the last five minutes.</span></li>
+<li><strong>Masking by default</strong><span>Email addresses, tokens, passwords, long ids and long numbers are replaced before anything is stored.</span></li>
+<li><strong>Review before sharing</strong><span>The visitor sees the exact text and can remove any line.</span></li>
+<li><strong>Screenshots with real blackouts</strong><span>Capture the screen or attach an image, then use six tools: black out, arrow, box, pen, text and crop. Blackouts replace the pixels, and cropped-away parts are not saved.</span></li>
+<li><strong>Several ways out</strong><span>Copy, save as Markdown, JSON or zip, open a prefilled issue on GitHub, GitLab or another tracker, or hand the report to your own code.</span></li>
+<li><strong>Fits your site</strong><span>Add your own details, such as the app version, and replace any text in the dialog with your own wording or language.</span></li>
+<li><strong>Light on the page</strong><span>One file of about 39 KB with no dependencies, in a shadow root, usable with keyboard and screen reader.</span></li>
 </ul>
 
 <h2>How the parts fit</h2>
@@ -81,7 +95,7 @@ It finishes with a line like "found 0 vulnerabilities".</li>
 <li>Start the local server.
 <pre tabindex="0"><code>npm run serve</code></pre>
 It prints <code>http://127.0.0.1:4178/</code> and keeps running.</li>
-<li>Open <code>http://127.0.0.1:4178/</code> in a browser. You should see the demo page with a “Report a bug” button in the bottom right corner. Press the buttons under “Make something go wrong”, then open the reporter to see what was kept. These pages are at <code>http://127.0.0.1:4178/docs/</code>. There is no sign-in.</li>
+<li>Open <code>http://127.0.0.1:4178/</code> in a browser. You should see the demo page with a “Report a bug” button in the bottom right corner. Press the buttons around the beetle, then open the reporter to see what was kept. These pages are at <code>http://127.0.0.1:4178/docs/</code>. There is no sign-in.</li>
 <li>If you change anything in <code>src</code>, rebuild and reload the page. The demo uses the built file, which is already in the repository, so you only need this after a change.
 <pre tabindex="0"><code>npm run build</code></pre>
 It prints the size of the two files in <code>dist</code>.</li>
@@ -92,13 +106,13 @@ It prints the size of the two files in <code>dist</code>.</li>
 <p>Download the three test browsers once, then run everything:</p>
 <pre tabindex="0"><code>npx playwright install chromium firefox webkit
 npm test</code></pre>
-<p><code>npm test</code> builds, runs the unit tests, which end with <code>fail 0</code>, and then the browser tests, which end with a line such as <code>88 passed</code>. Two browser tests are skipped outside Chromium. The browser tests start and stop their own server.</p>
+<p><code>npm test</code> builds, runs the unit tests, which end with <code>fail 0</code>, and then the browser tests, which end with a line such as <code>115 passed</code>. Two browser tests are skipped outside Chromium. The browser tests start and stop their own server.</p>
 <h3>Stop it</h3>
 <p>Press Ctrl+C in the terminal where the server is running. Nothing else is left running, and nothing is stored outside the project folder except the test browsers that Playwright downloaded.</p>
 </section>
 
 </main>
-<footer>MaskedBug is open source under the MIT licence. These pages describe version 0.2.</footer>
+<footer>MaskedBug is open source under the MIT licence. These pages describe version 0.3.</footer>
 </div>
 </body>
 </html>

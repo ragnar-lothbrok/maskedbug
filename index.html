@@ -3,82 +3,105 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MaskedBug: a bug report button with no server</title>
-<meta name="description" content="Add a Report a bug button with one script tag. Private data is masked by default, the reporter reviews everything, and no server is needed.">
-<link rel="icon" href="icon.svg">
+<title>Bug report button that masks private data | MaskedBug</title>
+<meta name="description" content="Free bug report button for any website. It records errors and failed requests, masks private data, and lets visitors review it all. No server needed.">
+<link rel="canonical" href="https://ragnar-lothbrok.github.io/maskedbug/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MaskedBug">
+<meta property="og:title" content="Bug report button that masks private data | MaskedBug">
+<meta property="og:description" content="Free bug report button for any website. It records errors and failed requests, masks private data, and lets visitors review it all. No server needed.">
+<meta property="og:url" content="https://ragnar-lothbrok.github.io/maskedbug/">
+<meta property="og:image" content="https://ragnar-lothbrok.github.io/maskedbug/docs/screenshots/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A pencil drawing of a pinned beetle with masking tape over its eyes, next to a masked bug report">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Bug report button that masks private data | MaskedBug">
+<meta name="twitter:description" content="Free bug report button for any website. It records errors and failed requests, masks private data, and lets visitors review it all. No server needed.">
+<meta name="twitter:image" content="https://ragnar-lothbrok.github.io/maskedbug/docs/screenshots/preview.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <script src="dist/maskedbug.min.js" data-repo="ragnar-lothbrok/maskedbug"></script>
-<style>
-:root{--ink:#17231e;--soft:#53635b;--paper:#fbfaf5;--card:#fff;--line:#d9ddd3;--green:#17624a;--on:#fff;--code:#eef1e9;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--ink:#e9efe9;--soft:#a9b8af;--paper:#121a16;--card:#1a2520;--line:#34433b;--green:#8fd3b6;--on:#0d2a1f;--code:#22302a}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 system-ui,sans-serif}
-.wrap{max-width:960px;margin:auto;padding:0 22px 110px}
-header{display:flex;justify-content:space-between;align-items:center;padding:20px 0;gap:16px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700}
-.brand img{width:32px;height:32px}
-a{color:var(--green)}
-h1{font-size:clamp(32px,6vw,52px);line-height:1.1;letter-spacing:-.02em;max-width:15em;margin:34px 0 16px;text-wrap:balance}
-h2{font-size:25px;line-height:1.25;margin:52px 0 10px}
-h3{font-size:17px;margin:0 0 4px}
-p{margin:0 0 14px;max-width:66ch}
-.lead{font-size:19px;color:var(--soft)}
-button{font:inherit;padding:9px 16px;min-height:44px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-button.main{background:var(--green);border-color:var(--green);color:var(--on);font-weight:600}
-:focus-visible{outline:3px solid var(--green);outline-offset:2px}
-pre,code{font-family:ui-monospace,monospace;background:var(--code);border-radius:6px}
-code{padding:1px 5px;font-size:.86em;overflow-wrap:anywhere}
-pre{padding:14px 16px;overflow-x:auto;font-size:14px}
-pre code{padding:0;background:none;overflow-wrap:normal}
-.steps{display:grid;gap:0;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0;margin:18px 0;list-style:none}
-.steps li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 18px;align-items:center;padding:16px 18px;border-top:1px solid var(--line)}
-.steps li:first-child{border-top:0}
-.steps p{margin:0;color:var(--soft);font-size:15px}
-.steps button{min-width:138px}
-input{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 11px;width:100%;max-width:300px;margin-top:6px}
-#said{min-height:1.6em;color:var(--soft);font-size:15px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:28px}
-.two ul{padding-left:20px;margin:6px 0}
-@media(max-width:640px){.two{grid-template-columns:1fr;gap:12px}.steps li{grid-template-columns:minmax(0,1fr)}.steps button{justify-self:start}}
-</style>
+<link rel="stylesheet" href="docs/style.css">
+<link rel="stylesheet" href="docs/demo.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "MaskedBug", "description": "Free bug report button for any website. It records errors and failed requests, masks private data, and lets visitors review it all. No server needed.", "url": "https://ragnar-lothbrok.github.io/maskedbug/", "image": "https://ragnar-lothbrok.github.io/maskedbug/docs/screenshots/preview.png", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any, in a web browser", "isAccessibleForFree": true, "license": "https://opensource.org/license/mit", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "sameAs": "https://github.com/ragnar-lothbrok/maskedbug"}</script>
 </head>
-<body>
+<body class="demo">
 <div class="wrap">
-<header><span class="brand"><img src="icon.svg" alt="">MaskedBug</span><nav><a href="docs/index.html">Docs</a> · <a href="https://github.com/ragnar-lothbrok/maskedbug">Source on GitHub</a></nav></header>
+<header><a class="brand" href="index.html"><img src="icon.svg" alt="">MaskedBug</a><div class="bar"><nav aria-label="Pages"><a href="index.html" aria-current="page">Live demo</a><a href="docs/index.html">Guide</a><a href="docs/reference.html">Settings</a><a href="https://github.com/ragnar-lothbrok/maskedbug">Source</a></nav><fieldset class="theme"><legend>Colours</legend><label><input type="radio" name="theme" autocomplete="off" id="theme-auto" checked>Auto</label><label><input type="radio" name="theme" autocomplete="off" id="theme-light">Light</label><label><input type="radio" name="theme" autocomplete="off" id="theme-dark">Dark</label></fieldset></div></header>
 <main>
-<h1>Bug reports your users can read before they share them</h1>
-<p class="lead">One script tag adds a “Report a bug” button. It keeps the last few minutes of errors, failed requests and clicks in the page, masks private-looking data, and lets the reporter remove anything before saving or sending it. There is no server.</p>
-<p><button class="main" id="open">Open the reporter</button></p>
+<div class="top">
+<div><h1>A bug report button that masks private data</h1>
+<p class="lead">Catch a few bugs below. Each one is pinned to the page with its private parts taped over, just as your visitors would see it.</p></div>
+<button class="main" id="open">Open the reporter</button>
+</div>
 
-<h2>Make something go wrong</h2>
-<p>These buttons cause real problems on this page using made-up data. Then open the reporter and see what was kept.</p>
-<ul class="steps">
-<li><div><h3>Log a customer’s details</h3><p>Logs <code>jane@example.com</code> and card <code>4111 1111 1111 1111</code></p></div><button id="log">Write to console</button></li>
-<li><div><h3>Crash</h3><p>Throws an error nobody catches</p></div><button id="crash">Throw error</button></li>
-<li><div><h3>Request a missing file</h3><p>Fetches <code>missing.json?token=demo-secret-1</code></p></div><button id="request">Send request</button></li>
-<li><div><label for="typed"><strong>Type anything</strong></label><p>Clicks on a field are noted. What you type is not.</p><input id="typed" autocomplete="off" placeholder="Try a password"></div></li>
-<li data-private><div><h3>A part marked private</h3><p>Has <code>data-private</code>, so only “private element” is noted</p></div><button>Account of Asha Rao</button></li>
-</ul>
-<p id="said" role="status"></p>
+<section class="plate" aria-labelledby="plate-title">
+<h2 id="plate-title">Plate 1. <em>Bugs of this page</em> <span id="count" role="status"></span></h2>
+<div class="specimen">
+<ul class="left"><li class="tag" data-kind="console"><h3>Console message</h3><p class="caught" id="caught-console">A log line with a customer in it</p><button id="log">Write to console</button></li><li class="tag" data-kind="click"><h3>Click on a field</h3><p class="caught" id="caught-click">What you type is never kept</p><input id="typed" autocomplete="off" aria-label="Type anything" placeholder="Try a password"></li></ul>
+<svg class="beetle" viewBox="0 0 360 480" aria-hidden="true">
+<g class="leaders"><path d="M0 120H56l62 130"/><path d="M0 360H92l22-24"/><path d="M360 80H262l-50 26"/><path d="M360 240H262l-34 30"/><path d="M360 400H300l-52-176"/></g>
+<g class="part" data-part="click"><path d="M128 196C96 176 84 160 62 158l-22-22M232 196c32-20 44-36 66-38l22-22M112 268c-30-4-46 4-66 16L26 274M248 268c30-4 46 4 66 16l20-10M126 346c-22 14-28 30-44 46l-4 30M234 346c22 14 28 30 44 46l4 30"/></g>
+<g class="feelers"><path d="M158 84C146 58 122 46 96 44M202 84c12-26 36-38 62-40"/><circle cx="94" cy="44" r="5"/><circle cx="266" cy="44" r="5"/></g>
+<path class="part" data-part="error" d="M180 72c34 0 48 18 46 44-20 10-72 10-92 0-2-26 12-44 46-44Z"/>
+<path class="part" data-part="private" d="M130 120c26 10 74 10 100 0 20 12 26 36 18 60-34 14-102 14-136 0-8-24-2-48 18-60Z"/>
+<path class="part" data-part="console" d="M177 190c-26 0-48-2-64-8-18 46-20 104-4 146 14 36 42 62 68 70Z"/>
+<path class="part" data-part="request" d="M183 190c26 0 48-2 64-8 18 46 20 104 4 146-14 36-42 62-68 70Z"/>
+<g class="hatch"><path d="M124 214l34-16M116 240l50-26M113 266l42-22M112 292l34-18M116 318l26-14M125 342l20-12M238 212l-30 18M246 240l-24 14M248 268l-22 12M246 296l-20 12M238 322l-20 12M226 346l-18 12M132 146l24-14M136 160l34-20M150 166l24-14M214 88l-12 8M218 98l-14 8"/><path d="M140 210c-8 50-4 110 24 156M220 210c8 50 4 110-24 156"/></g>
+<g class="strip"><path d="m112 82 138-9 3 31-7 5 4 6-137 9-4-10 6-5-5-6Z"/><path d="M122 92l116-8"/></g>
+<g class="pinned"><circle cx="208" cy="246" r="9"/><circle cx="205" cy="243" r="2.500"/></g>
+</svg>
+<ul class="right"><li class="tag" data-kind="error"><h3>Uncaught error</h3><p class="caught" id="caught-error">A crash nobody handles</p><button id="crash">Throw error</button></li><li class="tag" data-kind="request"><h3>Failed request</h3><p class="caught" id="caught-request">A file that is not there</p><button id="request">Send request</button></li><li class="tag" data-kind="private"><h3>Private part</h3><p class="caught" id="caught-private">Marked with <code>data-private</code></p><span data-private><button id="private">Account of Asha Rao</button></span></li></ul>
+</div>
+</section>
 
-<h2>Add it to your site</h2>
+<section class="bench" aria-labelledby="bench-title">
+<h2 id="bench-title">Try the masking on your own words</h2>
+<div class="pair">
+<label for="raw">What the page logs<textarea id="raw" rows="7" spellcheck="false">Order 4471 failed for jane@example.com
+card 4111 1111 1111 1111, phone +91 98765 43210
+GET /api/cart?customer=77&amp;token=abc123
+My password is hunter2
+from 203.0.113.7 in Firefox/146.0</textarea></label>
+<div><p class="over" id="kept-title">What the report keeps</p><div id="kept" role="group" aria-labelledby="kept-title" tabindex="0"></div></div>
+</div>
+<p id="tally"></p>
+</section>
+
+<h2>Who it is for</h2>
+<p>MaskedBug is a small, free and open source bug report widget. It suits small websites, documentation sites and open source projects that want useful bug reports from visitors without running a backend, and teams that cannot pass visitor data to another company.</p>
+<p>Visitors rarely know what a console is. This button fills in the technical part for them: what failed, when, and what they clicked just before. They add a sentence and a screenshot, read it through, and decide where it goes.</p>
+
+<h2>How to add it to your website</h2>
+<ol class="flow">
+<li><strong>Copy one file.</strong> Put <a href="dist/maskedbug.min.js" download>maskedbug.min.js</a> with your site’s other files.</li>
+<li><strong>Add one line, early in <code>&lt;head&gt;</code>,</strong> so that it catches errors while the page loads:
 <pre tabindex="0"><code>&lt;script src="/maskedbug.min.js" data-repo="your-name/your-repo"&gt;&lt;/script&gt;</code></pre>
-<p>Put it first in <code>&lt;head&gt;</code> so early errors are caught. Leave out <code>data-repo</code> if you do not want the GitHub option. The <a href="https://github.com/ragnar-lothbrok/maskedbug#readme">README</a> covers settings and sending reports to your own endpoint.</p>
+Leave out <code>data-repo</code> if you do not want the GitHub option.</li>
+<li><strong>Mark what is private.</strong> Put <code>data-private</code> on parts of the page that show names or accounts.</li>
+</ol>
+<p>The <a href="docs/reference.html">settings page</a> covers GitLab and other trackers, your own masking patterns, other languages, and sending reports to your own server.</p>
 
 <h2>What it keeps, and what it never reads</h2>
 <div class="two">
 <div><h3>Kept for five minutes, in memory</h3><ul><li>Console messages and uncaught errors</li><li>Failed or slow requests: method, address, status, time</li><li>Which controls were clicked, with their text or label</li><li>Page address, browser, screen, language, time zone</li></ul></div>
-<div><h3>Never read</h3><ul><li>Request or response bodies and headers</li><li>Cookies or browser storage</li><li>Anything typed into a field</li><li>Values in a page or request address’s query</li></ul></div>
+<div><h3>Never read</h3><ul><li>Request or response bodies and headers</li><li>Cookies or browser storage</li><li>Anything typed into a field</li><li>Values in a page or request address’s query string</li></ul></div>
 </div>
-<p>Masking works by pattern and can miss things, such as a person’s name in a console message. That is why the reporter sees the full text first.</p>
+
+<h2>Questions people ask</h2>
+<h3>Does a bug report button need a server?</h3>
+<p>Not this one. The report is made in the visitor’s browser. They save it, copy it or open a prefilled issue. If you do have a server, a few lines of your own code can send reports there.</p>
+<h3>Is any private data sent when someone reports a bug?</h3>
+<p>Nothing is sent by itself. Email addresses, tokens, passwords, IP addresses and long numbers are covered before they are kept, and the visitor reads the whole text and can remove any line. Masking works by pattern and can miss things, such as a person’s name, so that reading step matters.</p>
+<h3>Can it open GitHub or GitLab issues?</h3>
+<p>Yes. Name your project in the script tag and the dialog opens a new issue with the title and text filled in. Other trackers work too if they accept a title and body in a link. No access token is needed.</p>
+<h3>Does it record the screen or replay the session?</h3>
+<p>No. There is no video and no replay. It keeps up to five minutes of console messages, errors, failed or slow requests and clicks, in memory only. Visitors can add a still screenshot and black out parts of it.</p>
+<h3>Will it slow down my website?</h3>
+<p>It is one file of about 39 KB, or 16 KB compressed, with no dependencies. It makes no network requests and keeps at most 90 short records.</p>
 </main>
+<footer>MaskedBug is open source under the MIT licence. All names and numbers on this page are made up.</footer>
 </div>
-<script type="module">
-const $ = (id) => document.getElementById(id);
-const said = (text) => { $('said').textContent = text; };
-$('open').onclick = () => MaskedBug.init().open();
-$('log').onclick = () => { console.log('Order failed for jane@example.com', { card: '4111 1111 1111 1111', password: 'hunter2', items: 3 }); said('Logged. Open the reporter to see the masked version.'); };
-$('crash').onclick = () => { said('Thrown. The error is now in the report.'); throw new Error('Basket total is not a number for user jane@example.com'); };
-$('request').onclick = async () => { const r = await fetch('missing.json?token=demo-secret-1&page=2'); said(`The request came back with ${r.status}. Its query values are not kept.`); };
-</script>
+<script type="module" src="docs/demo.js"></script>
 </body>
 </html>

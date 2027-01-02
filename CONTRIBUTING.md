@@ -53,7 +53,8 @@ There is no lint or type-check step.
 - `src/report.js` turns a snapshot into the report object, Markdown, JSON and the issue links. It masks once more.
 - `src/widget.js` is the dialog, `src/editor.js` the screenshot editor, `src/styles.js` the CSS, and `src/strings.js` every text they show. New text for the dialog goes there with a name, never straight into the code, and gets a row in the table in `docs/reference.html`.
 - `src/index.js` exports `init`. `src/script.js` is the script-tag entry that reads data attributes.
-- `test/widget.spec.js` and `test/features.spec.js` are the browser tests, with shared helpers in `test/helpers.js`.
+- `test/widget.spec.js` and `test/features.spec.js` are the browser tests for the widget, with shared helpers in `test/helpers.js`. `test/site.spec.js` tests the demo page and the docs.
+- The look of the widget is in `src/styles.js`. The look of the demo page and docs is in `docs/style.css`, with the demo page's own parts in `docs/demo.css` and `docs/demo.js`. Each has its colours in one place, and a test checks their contrast.
 - `test/fixture.html` is the page the browser tests load. `test/sample.js` is the example report shown in the README and docs.
 - `docs/` is a static site with no build step. `docs/report.schema.json` describes the report format.
 - `docs/diagrams/*.drawio.svg` are the pictures in the README. Open one in [draw.io](https://app.diagrams.net) or its desktop app, change it, and save it as an editable SVG under the same name. There is no separate source file.

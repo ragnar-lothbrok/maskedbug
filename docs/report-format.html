@@ -3,14 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MaskedBug: report format</title>
-<meta name="description" content="The JSON and Markdown that MaskedBug produces, with a schema and a worked example.">
-<link rel="icon" href="../icon.svg">
+<title>Bug report format in JSON and Markdown | MaskedBug</title>
+<meta name="description" content="See what a finished bug report looks like in Markdown and JSON, field by field, with a JSON Schema and a worked example that uses invented shop data.">
+<link rel="canonical" href="https://ragnar-lothbrok.github.io/maskedbug/docs/report-format.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MaskedBug">
+<meta property="og:title" content="Bug report format in JSON and Markdown | MaskedBug">
+<meta property="og:description" content="See what a finished bug report looks like in Markdown and JSON, field by field, with a JSON Schema and a worked example that uses invented shop data.">
+<meta property="og:url" content="https://ragnar-lothbrok.github.io/maskedbug/docs/report-format.html">
+<meta property="og:image" content="https://ragnar-lothbrok.github.io/maskedbug/docs/screenshots/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A pencil drawing of a pinned beetle with masking tape over its eyes, next to a masked bug report">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Bug report format in JSON and Markdown | MaskedBug">
+<meta name="twitter:description" content="See what a finished bug report looks like in Markdown and JSON, field by field, with a JSON Schema and a worked example that uses invented shop data.">
+<meta name="twitter:image" content="https://ragnar-lothbrok.github.io/maskedbug/docs/screenshots/preview.png">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="wrap">
-<header><a class="brand" href="index.html"><img src="../icon.svg" alt="">MaskedBug docs</a><nav aria-label="Documentation"><a href="index.html">Overview</a><a href="reference.html">Reference</a><a href="report-format.html" aria-current="page">Report format</a><a href="index.html#run-locally">Run it locally</a><a href="../index.html">Live demo</a><a href="https://github.com/ragnar-lothbrok/maskedbug">Source</a></nav></header>
+<header><a class="brand" href="index.html"><img src="../icon.svg" alt="">MaskedBug docs</a><div class="bar"><nav aria-label="Documentation"><a href="index.html">Overview</a><a href="reference.html">Reference</a><a href="report-format.html" aria-current="page">Report format</a><a href="index.html#run-locally">Run it locally</a><a href="../index.html">Live demo</a><a href="https://github.com/ragnar-lothbrok/maskedbug">Source</a></nav><fieldset class="theme"><legend>Colours</legend><label><input type="radio" name="theme" autocomplete="off" id="theme-auto" checked>Auto</label><label><input type="radio" name="theme" autocomplete="off" id="theme-light">Light</label><label><input type="radio" name="theme" autocomplete="off" id="theme-dark">Dark</label></fieldset></div></header>
 <main>
 
 <h1>Report format</h1>
@@ -133,7 +147,7 @@ My account is [email].
 <p>Version 0.2 added the optional <code>context</code> field. The intent is that new optional fields can be added to <code>maskedbug/1</code>, and that removing or renaming a field changes the name to <code>maskedbug/2</code>. Check <code>format</code> before you parse a report.</p>
 
 </main>
-<footer>MaskedBug is open source under the MIT licence. These pages describe version 0.2.</footer>
+<footer>MaskedBug is open source under the MIT licence. These pages describe version 0.3.</footer>
 </div>
 </body>
 </html>

@@ -8,6 +8,10 @@ import { zip } from './zip.js';
 
 let copies = 0;
 
+/** Masked marks are drawn as strips of tape, so the reader sees at a glance what was covered. The text stays the same. */
+const MARK = /(\[(?:email|number|token|hidden|id|ip|key|private(?: element)?)\])/;
+const taped = (line) => line.split(MARK).map((part, i) => (i % 2 ? h('span', { class: 'tape' }, part) : part));
+
 export function createWidget({ masker, recorder, options, host, tracker }) {
   const { onSubmit, submitLabel, label, button = true, text, context } = options;
   // `label` and `submitLabel` are the older, shorter way to set these two.
@@ -53,6 +57,9 @@ export function createWidget({ masker, recorder, options, host, tracker }) {
   const issueButton = tracker && h('button', { type: 'button', onclick: openIssue }, t('issueButton', named));
   const sendButton = onSubmit && h('button', { type: 'button', class: 'primary', onclick: send }, t('send'));
 
+  const copyButton = h('button', { type: 'button', onclick: copy }, t('copy'));
+  // One main way out: the site's own, else the tracker, else the clipboard.
+  (sendButton || issueButton || copyButton).classList.add('primary');
   const form = h('main', {},
     h('label', {}, t('title'), title),
     h('label', {}, t('description'), description),
@@ -71,7 +78,7 @@ export function createWidget({ masker, recorder, options, host, tracker }) {
     h('section', {},
       h('div', { class: 'row' },
         sendButton,
-        h('button', { type: 'button', onclick: copy }, t('copy')),
+        copyButton,
         h('button', { type: 'button', onclick: () => save(new Blob([toMarkdown(report())], { type: 'text/markdown' }), 'md') }, t('saveMarkdown')),
         h('button', { type: 'button', onclick: () => save(new Blob([toJSON(report())], { type: 'application/json' }), 'json') }, t('saveJson')),
         h('button', { type: 'button', onclick: async () => save(zipOf(report()), 'zip') }, t('saveZip')),
@@ -132,7 +139,7 @@ export function createWidget({ masker, recorder, options, host, tracker }) {
       ...env.map(([key, value]) => [`env:${key}`, `${key}: ${value}`]),
     ].filter(([key]) => isKept(key));
     items.replaceChildren(...rows.map(([key, line]) => h('li', {},
-      h('span', {}, line),
+      h('span', {}, ...taped(line)),
       h('button', {
         type: 'button', 'aria-label': t('removeItem', { item: line.slice(0, 80) }), onclick() {
           const index = [...items.children].indexOf(this.parentNode);

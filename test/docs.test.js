@@ -85,7 +85,7 @@ test('the docs say the same size and version as the build', () => {
 
 test('README and docs give the same commands for running it locally', () => {
   const readme = read('README.md');
-  const section = readme.slice(readme.indexOf('## Run it locally'), readme.indexOf('## Quick start'));
+  const section = readme.slice(readme.indexOf('## Run it locally')).split('\n## ')[0];
   const fromReadme = [...section.matchAll(/```bash\n([\s\S]*?)```/g)].flatMap((m) => m[1].split('\n')).map((line) => line.trim()).filter(Boolean);
   const page = read('docs/index.html');
   const part = page.slice(page.indexOf('<section id="run-locally">'), page.indexOf('</section>'));
@@ -111,4 +111,31 @@ test('the docs name every screenshot tool', () => {
   const tools = JSON.parse(read('src/editor.js').match(/const TOOLS = (\[.*?\]);/)[1].replaceAll("'", '"'));
   assert.equal(tools.length, 6);
   for (const name of ['README.md', 'docs/index.html']) for (const tool of tools) assert.ok(read(name).toLowerCase().includes(TEXT[tool].toLowerCase()), `${name} does not mention ${TEXT[tool]}`);
+});
+
+test('every diagram can be opened in draw.io, says the same as its picture, and is used', () => {
+  const names = readdirSync(new URL('../docs/diagrams/', import.meta.url));
+  assert.equal(names.length, 3);
+  const plain = (text) => text.replaceAll('&#xa;', '\n').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&#x27;', "'").replaceAll('&amp;', '&');
+  for (const name of names) {
+    assert.match(name, /\.drawio\.svg$/);
+    const svg = read(`docs/diagrams/${name}`);
+    const source = plain(svg.match(/<svg[^>]* content="([^"]+)"/)[1]);
+    assert.match(source, /^<mxfile [\s\S]*<\/mxfile>$/);
+    const inSource = [...source.matchAll(/ value="([^"]+)"/g)].flatMap((m) => plain(m[1]).split('\n')).map((line) => line.trim());
+    const inPicture = [...svg.matchAll(/<text [^>]*>([^<]*)<\/text>/g)].map((m) => plain(m[1]).trim());
+    assert.ok(inSource.length > 10);
+    assert.deepEqual(inPicture, inSource, name);
+    assert.ok(read('README.md').includes(`](docs/diagrams/${name})`), `README shows ${name}`);
+  }
+});
+
+test('links inside the README lead somewhere', () => {
+  const readme = read('README.md');
+  const outside = readme.replace(/^ *(`{3,})[\s\S]*?^ *\1$/gm, '');
+  const anchors = [...outside.matchAll(/^#{2,4} (.+)$/gm)].map((m) => m[1].toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s/g, '-'));
+  for (const [, link] of outside.matchAll(/(?:\]\(|src=")([^)"\s]+)[)"]/g)) {
+    if (link.startsWith('#')) assert.ok(anchors.includes(link.slice(1)), `no heading for ${link}`);
+    else if (!/^https:\/\//.test(link)) assert.ok(existsSync(new URL(`../${link.split('#')[0]}`, import.meta.url)), `missing ${link}`);
+  }
 });

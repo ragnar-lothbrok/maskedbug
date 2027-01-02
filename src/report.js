@@ -1,6 +1,9 @@
 import { isSecretName } from './mask.js';
 
-export const GITHUB_URL_LIMIT = 7500;
+/** Longest issue link, for every tracker. */
+export const LINK_LIMIT = 7500;
+const CONTEXT_NAME = 40;
+const CONTEXT_VALUE = 300;
 
 const clock = (time) => new Date(time).toISOString().slice(11, 19);
 
@@ -30,7 +33,7 @@ export function buildReport({ title, description, environment = [], context = []
     screenshots: screenshots.map(({ name, width, height }) => ({ name, width, height })),
   };
   // Only present when the site supplied something, so older readers see no change.
-  if (context.length) report.context = Object.fromEntries(context.map(([key, value]) => [mask(String(key), 60), mask(String(value), 400)]));
+  if (context.length) report.context = Object.fromEntries(context.map(([key, value]) => [mask(String(key), CONTEXT_NAME + 1), mask(String(value), CONTEXT_VALUE + 1)]));
   return report;
 }
 
@@ -42,11 +45,18 @@ export function readContext(source, masker) {
   try {
     const value = typeof source === 'function' ? source() : source;
     if (!value || typeof value !== 'object') return [];
+    const used = new Set();
     return Object.keys(value).slice(0, 20).flatMap((key) => {
-      const item = value[key];
+      let item;
+      try { item = value[key]; } catch { return []; }
       if (!['string', 'number', 'boolean'].includes(typeof item)) return [];
-      const name = masker.text(key, 40);
-      return name.trim() ? [[name, isSecretName(key) ? '[hidden]' : masker.text(String(item), 300)]] : [];
+      const base = masker.text(key, CONTEXT_NAME - 4).trim();
+      if (!base) return [];
+      // Two names can look the same once masked; both lines are kept.
+      let name = base;
+      for (let n = 2; used.has(name); n++) name = `${base} ${n}`;
+      used.add(name);
+      return [[name, isSecretName(key) ? '[hidden]' : masker.text(String(item), CONTEXT_VALUE)]];
     });
   } catch {
     // A site's mistake here must not stop someone reporting a bug.
@@ -114,7 +124,7 @@ export function createTracker({ repo, gitlab, gitlabHost, issueUrl, issueLabel }
 }
 
 /** A prefilled "new issue" link. Drops the oldest entries first when it is too long. */
-export function issueLink(report, tracker, limit = GITHUB_URL_LIMIT) {
+export function issueLink(report, tracker, limit = LINK_LIMIT) {
   // encodeURIComponent throws on half of an emoji.
   const enc = (s) => encodeURIComponent(s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD'));
   const make = (r, omitted) => {

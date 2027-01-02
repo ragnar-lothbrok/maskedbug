@@ -199,7 +199,9 @@
 <tr><td>Authorization and cookie lines, logins in links, query and fragment values</td><td><code>[hidden]</code></td></tr>
 <tr><td>Bearer tokens, JWTs, common key formats, long random strings</td><td><code>[token]</code></td></tr>
 <tr><td>Private key blocks</td><td><code>[key]</code></td></tr>
-<tr><td>UUIDs and hex strings of 16 or more characters</td><td><code>[id]</code></td></tr>
+<tr><td>A password, PIN or one-time code in an ordinary sentence, if it contains a digit: “my password is hunter2”</td><td><code>[hidden]</code></td></tr>
+<tr><td>UUIDs, MAC addresses and hex strings of 16 or more characters</td><td><code>[id]</code></td></tr>
+<tr><td>IP addresses. Version numbers and <code>127.0.0.1</code> are left alone.</td><td><code>[ip]</code></td></tr>
 <tr><td>Runs of nine or more digits, with or without spaces and dashes: cards, phone numbers, account numbers. Dates are left alone.</td><td><code>[number]</code></td></tr>
 <tr><td>Your own <code>patterns</code></td><td><code>[private]</code> or your <code>replace</code> text</td></tr>
 </table></div>

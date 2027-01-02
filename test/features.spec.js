@@ -300,4 +300,65 @@ test.describe('more screenshot tools', () => {
     expect(counts.ink).toBeGreaterThan(200);
     expect(counts.near).toBe(counts.ink);
   });
+
+  test('text placed at the edge is moved inside the picture', async ({ page }) => {
+    await start(page);
+    const editor = await openEditor(page);
+    await page.getByRole('button', { name: 'Text', exact: true }).click();
+    await page.getByLabel('Text to place').fill('This total is wrong');
+    await page.mouse.click(...await editor.at(396, 297));
+    await use(page);
+    const points = [];
+    for (let y = 270; y < 300; y += 3) for (let x = 0; x < 400; x += 2) points.push([x, y]);
+    const { colours } = await exported(page, points);
+    const columns = points.filter((_, i) => colours[i] === INK).map(([x]) => x);
+    expect(columns.length).toBeGreaterThan(40);
+    expect(Math.max(...columns) - Math.min(...columns), 'the whole line is there, not just its start').toBeGreaterThan(100);
+    expect(Math.max(...columns)).toBeLessThan(398);
+  });
+
+  test('a second finger does not disturb the shape being drawn', async ({ page }) => {
+    await start(page);
+    const editor = await openEditor(page);
+    await page.mouse.move(...await editor.at(50, 50));
+    await page.mouse.down();
+    await page.mouse.move(...await editor.at(150, 100), { steps: 3 });
+    const [x, y] = await editor.at(390, 290);
+    await page.evaluate(`for (const type of ['pointerdown', 'pointermove', 'pointerup']) ${shadow}.querySelector('canvas.stage').dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 99, isPrimary: false, clientX: ${x}, clientY: ${y} }))`);
+    await page.mouse.move(...await editor.at(160, 110), { steps: 2 });
+    await page.mouse.up();
+    await use(page);
+    expect((await exported(page, [[100, 80], [300, 200], [380, 280]])).colours).toEqual([BLACK, BLUE, BLUE]);
+  });
+});
+
+test('sending: what was sent is complete, and what is added meanwhile is kept', async ({ page }) => {
+  await start(page, '{ onSubmit: (r) => { window.sent = r; return new Promise((done) => { window.finish = done; }); } }');
+  const title = page.getByRole('textbox', { name: 'Title' });
+  const details = page.getByRole('textbox', { name: 'What went wrong?' });
+  await openEditor(page);
+  await page.getByRole('button', { name: 'Use this image' }).click();
+  await title.fill('Blank total');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.waitForFunction(() => window.finish);
+  await details.fill('One more thing');
+  await page.evaluate(() => window.finish());
+  await expect(page.getByText('Sent. Thank you.')).toBeVisible();
+  await expect(title).toHaveValue('');
+  await expect(details).toHaveValue('One more thing');
+  await expect(page.getByRole('img', { name: 'screenshot-1.png' })).toHaveCount(0);
+  // A callback may build the zip later, after the draft has been emptied.
+  const names = await page.evaluate(async () => new TextDecoder('latin1').decode(await (await window.sent.zip()).arrayBuffer()));
+  expect(names).toContain('screenshot-1.png');
+});
+
+test('everything fits on a phone-sized screen', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/index.html');
+  const sideways = () => page.evaluate(`[document.documentElement.scrollWidth > innerWidth, ${shadow}.querySelector('dialog').scrollWidth > ${shadow}.querySelector('dialog').clientWidth, innerWidth]`);
+  await openEditor(page);
+  await page.getByRole('button', { name: 'Text', exact: true }).click();
+  expect(await sideways()).toEqual([false, false, 360]);
+  await page.getByRole('button', { name: 'Use this image' }).click();
+  expect(await sideways()).toEqual([false, false, 360]);
 });

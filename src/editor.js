@@ -24,6 +24,15 @@ function rect({ x1, y1, x2, y2 }) {
   return { left, top, width: Math.ceil(Math.max(x1, x2)) - left, height: Math.ceil(Math.max(y1, y2)) - top };
 }
 
+/** Where a line of text goes so that all of it is inside the picture, made smaller if it has to be. */
+export function fitText(textWidth, size, x, y, width, height) {
+  const edge = size * 0.3;
+  const scale = Math.min(1, (width - 2 * edge) / textWidth);
+  const between = (v, low, high) => Math.max(low, Math.min(v, high));
+  const half = size * scale * 0.6;
+  return { size: size * scale, x: between(x, edge, Math.max(edge, width - edge - textWidth * scale)), y: between(y, half, Math.max(half, height - half)) };
+}
+
 export function drawShape(ctx, shape) {
   const { tool, x1, y1, x2, y2 } = shape;
   const unit = Math.max(3, Math.round(Math.max(ctx.canvas.width, ctx.canvas.height) / 300));
@@ -45,12 +54,15 @@ export function drawShape(ctx, shape) {
       ctx.stroke();
     } else if (tool === 'label') {
       // White edge first, so the words can be read on any background.
-      ctx.font = `600 ${unit * 7}px system-ui, sans-serif`;
+      const font = (size) => `600 ${size}px system-ui, sans-serif`;
+      ctx.font = font(unit * 7);
+      const place = fitText(ctx.measureText(shape.text).width, unit * 7, x1, y1, ctx.canvas.width, ctx.canvas.height);
+      ctx.font = font(place.size);
       ctx.textBaseline = 'middle';
       ctx.strokeStyle = '#fff';
       ctx.lineWidth = unit * 1.5;
-      ctx.strokeText(shape.text, x1, y1);
-      ctx.fillText(shape.text, x1, y1);
+      ctx.strokeText(shape.text, place.x, place.y);
+      ctx.fillText(shape.text, place.x, place.y);
     } else {
       const angle = Math.atan2(y2 - y1, x2 - x1);
       const head = Math.min(unit * 5, Math.hypot(x2 - x1, y2 - y1));
@@ -175,20 +187,21 @@ export function createEditor({ base, onDone, onCancel, announce, t, mask }) {
     return { x: clamp((e.clientX - r.left) * canvas.width / r.width, canvas.width), y: clamp((e.clientY - r.top) * canvas.height / r.height, canvas.height) };
   };
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.button) return;
+    // A second finger must not disturb the shape being drawn.
+    if (e.button || !e.isPrimary) return;
     cursor = null;
     const p = at(e);
     if (start(p.x, p.y)) canvas.setPointerCapture(e.pointerId);
     else { e.preventDefault(); paint(); }
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (!draft || cursor) return;
+    if (!draft || cursor || !e.isPrimary) return;
     const p = at(e);
     move(p.x, p.y);
     paint();
   });
-  canvas.addEventListener('pointerup', () => { if (!cursor) finish(); });
-  canvas.addEventListener('pointercancel', () => { draft = null; paint(); });
+  canvas.addEventListener('pointerup', (e) => { if (!cursor && e.isPrimary) finish(); });
+  canvas.addEventListener('pointercancel', (e) => { if (!e.isPrimary) return; draft = null; paint(); });
   canvas.addEventListener('blur', () => { cursor = null; draft = null; paint(); });
   canvas.addEventListener('keydown', (e) => {
     const step = Math.round(canvas.width / (e.shiftKey ? 12 : 60));

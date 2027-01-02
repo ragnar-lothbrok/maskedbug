@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createMasker } from '../src/mask.js';
 import { describe, describeArgs } from '../src/recorder.js';
-import { buildReport, readContext, createTracker, issueLink, toMarkdown, toJSON, githubIssue, GITHUB_URL_LIMIT } from '../src/report.js';
+import { buildReport, readContext, createTracker, issueLink, toMarkdown, toJSON, githubIssue, LINK_LIMIT } from '../src/report.js';
+import { fitText } from '../src/editor.js';
 import { TEXT, createText } from '../src/strings.js';
 import { sampleReport } from './sample.js';
 import { zip } from '../src/zip.js';
@@ -57,7 +58,7 @@ test('page text cannot break out of the code block', () => {
 test('github link stays under the limit and drops the oldest entries first', () => {
   const events = Array.from({ length: 90 }, (_, i) => ({ id: i, time: T, type: 'console', level: 'log', message: `entry-${i} ${'é "x" '.repeat(20)}` }));
   const issue = githubIssue(sample({ events }), 'a/b');
-  assert.ok(issue.url.length <= GITHUB_URL_LIMIT);
+  assert.ok(issue.url.length <= LINK_LIMIT);
   assert.ok(issue.omitted > 0 && issue.omitted < 90);
   assert.match(issue.body, /entry-89/);
   assert.doesNotMatch(issue.body, /entry-0 /);
@@ -66,7 +67,7 @@ test('github link stays under the limit and drops the oldest entries first', () 
 
 test('github link copes with a huge description and broken emoji', () => {
   const issue = githubIssue(sample({ description: '😀 '.repeat(1900) + '\uD83D' }), 'a/b');
-  assert.ok(issue.url.length <= GITHUB_URL_LIMIT, String(issue.url.length));
+  assert.ok(issue.url.length <= LINK_LIMIT, String(issue.url.length));
   assert.ok(issue.shortened);
   assert.throws(() => githubIssue(sample(), 'a/b/../../evil'));
 });
@@ -140,10 +141,10 @@ test('trackers: a long report still fits, whatever the tracker', () => {
   const events = Array.from({ length: 90 }, (_, i) => ({ id: i, time: T, type: 'console', level: 'log', message: `entry-${i} ${'é "x" '.repeat(20)}` }));
   for (const tracker of [createTracker({ gitlab: 'a/b' }), createTracker({ issueUrl: 'https://t.example/n?b={body}' })]) {
     const issue = issueLink(sample({ events, context: [['k', 'v']] }), tracker);
-    assert.ok(issue.url.length <= GITHUB_URL_LIMIT && issue.omitted > 0);
+    assert.ok(issue.url.length <= LINK_LIMIT && issue.omitted > 0);
     assert.match(issue.body, /entry-89/);
     const huge = issueLink(sample({ description: 'word '.repeat(3000), context: Array.from({ length: 20 }, (_, i) => [`key${i}`, 'v'.repeat(300)]) }), tracker);
-    assert.ok(huge.url.length <= GITHUB_URL_LIMIT && huge.shortened, String(huge.url.length));
+    assert.ok(huge.url.length <= LINK_LIMIT && huge.shortened, String(huge.url.length));
   }
 });
 
@@ -173,4 +174,21 @@ test('own wording: replacements, placeholders and wrong keys', () => {
     assert.equal(createText(null)('copy'), 'Copy text');
   } finally { console.warn = warn; }
   for (const [key, value] of Object.entries(TEXT)) assert.ok(typeof value === 'string' && value.trim() && /^[a-zA-Z]+$/.test(key), key);
+});
+
+test('site details: one broken value does not lose the rest, and names that mask alike are both kept', () => {
+  const source = { version: '2.4.1', get broken() { throw new Error('x'); }, 'jane@example.com': 'a', 'asha@example.com': 'b' };
+  const context = readContext(source, masker);
+  assert.deepEqual(context, [['version', '2.4.1'], ['[email]', 'a'], ['[email] 2', 'b']]);
+  assert.deepEqual(sample({ context }).context, { version: '2.4.1', '[email]': 'a', '[email] 2': 'b' });
+  // Cutting happens once: the report holds exactly what the dialog showed.
+  const long = readContext({ [`name ${'word '.repeat(20)}`]: 'word '.repeat(200) }, masker);
+  assert.deepEqual(Object.entries(sample({ context: long }).context), long);
+});
+
+test('text on a screenshot always fits inside the picture', () => {
+  const inside = (p, width, w, h) => p.x >= 0 && p.x + width * (p.size / 21) <= w && p.y - p.size / 2 >= 0 && p.y + p.size / 2 <= h;
+  assert.deepEqual(fitText(100, 21, 50, 80, 400, 300), { size: 21, x: 50, y: 80 }, 'left alone when there is room');
+  for (const [x, y] of [[0, 0], [400, 300], [390, 5], [200, 299]]) for (const width of [100, 390, 900]) assert.ok(inside(fitText(width, 21, x, y, 400, 300), width, 400, 300), `${width} wide at ${x}, ${y}`);
+  assert.ok(fitText(900, 21, 0, 0, 400, 300).size < 21, 'long text is made smaller');
 });

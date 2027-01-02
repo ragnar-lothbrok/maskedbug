@@ -172,7 +172,7 @@ export function createWidget({ masker, recorder, options, host, tracker }) {
         const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
         if (!blob) { leaveEditor(); say(t('imageUnsaved'), true); return; }
         // Only the flattened picture is kept; the original is dropped here.
-        shots.push({ name: `screenshot-${++shotNumber}.png`, width: canvas.width, height: canvas.height, canvas, blob });
+        shots = [...shots, { name: `screenshot-${++shotNumber}.png`, width: canvas.width, height: canvas.height, canvas, blob }];
         renderShots();
         refresh();
         leaveEditor();
@@ -216,8 +216,8 @@ export function createWidget({ masker, recorder, options, host, tracker }) {
     try { edit(await readImage(picked)); } catch { say(t('imageUnreadable'), true); }
   }
 
-  function zipOf(r) {
-    return Promise.all(shots.map(async (s) => ({ name: s.name, data: new Uint8Array(await s.blob.arrayBuffer()) })))
+  function zipOf(r, pictures = shots) {
+    return Promise.all(pictures.map(async (s) => ({ name: s.name, data: new Uint8Array(await s.blob.arrayBuffer()) })))
       .then((images) => zip([{ name: 'report.md', data: toMarkdown(r) }, { name: 'report.json', data: toJSON(r) }, ...images]));
   }
 
@@ -260,23 +260,27 @@ export function createWidget({ masker, recorder, options, host, tracker }) {
 
   async function send() {
     const r = report();
+    // What is being sent now; the reporter can go on typing while it is on its way.
+    const sent = { title: title.value, description: description.value, shots };
     sendButton.disabled = true;
     say(t('sending'));
     try {
       await onSubmit({
         report: r, markdown: toMarkdown(r), json: toJSON(r),
-        screenshots: shots.map(({ name, width, height, blob }) => ({ name, width, height, blob })),
-        zip: () => zipOf(r),
+        screenshots: sent.shots.map(({ name, width, height, blob }) => ({ name, width, height, blob })),
+        zip: () => zipOf(r, sent.shots),
       });
-      reset();
+      clear(sent);
       say(t('sent'));
     } catch { say(t('sendFailed'), true); }
     sendButton.disabled = false;
   }
 
-  function reset() {
-    title.value = description.value = '';
-    shots = [];
+  /** Empties the draft, except for anything added or changed since it was sent. */
+  function clear(sent) {
+    if (title.value === sent.title) title.value = '';
+    if (description.value === sent.description) description.value = '';
+    shots = shots.filter((s) => !sent.shots.includes(s));
     renderShots();
     refresh();
   }

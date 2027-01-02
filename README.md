@@ -2,7 +2,7 @@
 
 A "Report a bug" button for your website. It masks private-looking data, shows the reporter everything before it is shared, and needs no server.
 
-**[Try the demo](https://ragnar-lothbrok.github.io/maskedbug/)** · [Architecture and design](#architecture-and-design) · [Run it locally](#run-it-locally) · [Documentation](docs/index.html) · [Contributing](CONTRIBUTING.md)
+**[Try the demo](https://ragnar-lothbrok.github.io/maskedbug/)** · [How to use it](#how-to-use-it) · [Architecture and design](#architecture-and-design) · [Run it locally](#run-it-locally) · [Documentation](docs/index.html) · [Contributing](CONTRIBUTING.md)
 
 Someone hits a problem, presses the button, and gets a report with recent errors, failed requests and clicks already filled in. They can remove any line, black out parts of a screenshot, then copy the report, save it, open a prefilled issue on GitHub, GitLab or another tracker, or send it to an address you choose.
 
@@ -28,59 +28,111 @@ It is not a triage inbox, and it does not record video or replay sessions.
 - **To use it:** a current version of Chrome, Edge, Firefox or Safari. Screen capture also needs HTTPS and a desktop browser. No server, account or build step.
 - **To work on it:** Node.js 24 and npm. The tests have only been run on Node 24.
 
+## How to use it
+
+### Add it to your site
+
+1. Download [`dist/maskedbug.min.js`](dist/maskedbug.min.js) and put it with your site's other files.
+2. Add this early in `<head>`, before your other scripts, so that it catches errors during page load:
+
+   ```html
+   <script src="/maskedbug.min.js" data-repo="your-name/your-repo"></script>
+   ```
+
+   `data-repo` turns on the "GitHub issue" button. Leave it out if you do not want that, or see [Issue trackers](#issue-trackers) for GitLab and others.
+3. Reload a page. A "Report a bug" button is in the bottom right corner.
+4. Check what it keeps. Run `console.error('Test for jane@example.com')` in the browser's console, then press the button. The line reads `Test for [email]`.
+5. Put `data-private` on parts of the page that show names or other personal details. See [Mark something as private](#mark-something-as-private).
+6. If your site uses its own id formats, such as customer or policy numbers, add a pattern for them. Built-in rules cannot know them:
+
+   ```html
+   <script src="/maskedbug.min.js" data-mask="CUST-\d+"></script>
+   ```
+
+The file is about 37 KB, or 16 KB gzipped, with no dependencies.
+
+### What your visitors do
+
+<img src="docs/dialog.png" width="440" alt="The report dialog: title, description, screenshots, and a list of collected details with a Remove button on each line">
+
+1. Press "Report a bug" after something goes wrong.
+2. Write a title and what happened.
+3. Add a screenshot if it helps, by capturing the screen or attaching an image. Cover private parts with "Black out", then press "Use this image".
+4. Read the collected details and remove anything they do not want to share.
+5. Press one of the buttons at the bottom:
+
+| Button | What happens |
+| --- | --- |
+| Copy text | The text in the preview box goes to the clipboard, ready for an email or chat |
+| Save Markdown, Save JSON | A file with the report, without the pictures |
+| Save zip | One file with the report and the screenshots |
+| GitHub issue, or your tracker | The first press shows the exact issue text. The second opens the tracker in a new tab, filled in. Nothing is posted until they submit it there |
+| Send | Only there if you set `onSubmit`. The report goes to your own code |
+
+### Send reports to your own endpoint
+
+The widget makes no network requests itself. Pass `onSubmit` and it adds a Send button:
+
+```html
+<script src="/maskedbug.min.js" data-manual></script>
+<script>
+  MaskedBug.init({
+    async onSubmit({ json, screenshots }) {
+      const form = new FormData();
+      form.append('report', json);
+      for (const shot of screenshots) form.append('screenshots', shot.blob, shot.name);
+      const response = await fetch('/bug-reports', { method: 'POST', body: form });
+      if (!response.ok) throw new Error('Not saved');
+    },
+  });
+</script>
+```
+
+If the callback throws, the reporter is told and keeps the draft. It receives `report` (an object), `json`, `markdown`, `screenshots` (`name`, `width`, `height`, `blob`) and `zip()`, all after masking and removals. Treat a report as untrusted input on your server, as you would any form.
+
+### Use it from your own code
+
+Start it yourself when you need settings that cannot be written as data attributes, or your own button:
+
+```html
+<script src="/maskedbug.min.js" data-manual></script>
+<button id="feedback">Something wrong?</button>
+<script>
+  const reporter = MaskedBug.init({ button: false, repo: 'your-name/your-repo' });
+  document.querySelector('#feedback').onclick = () => reporter.open();
+</script>
+```
+
+With a bundler, copy `dist/maskedbug.esm.js` into your project and import it. Call `init` once, as early as you can:
+
+```js
+import { init } from './maskedbug.esm.js';
+
+const reporter = init({ repo: 'your-name/your-repo' });
+```
+
+`reporter.destroy()` takes everything off the page again. All settings are in the [table below](#settings).
+
+### If something does not work
+
+| What you see | Why, and what to do |
+| --- | --- |
+| No button | A setting was refused. The browser console has a line starting with `MaskedBug:` that says which one. Also check that `data-manual` is not set by mistake |
+| Errors from page load are missing | The script loads too late. Put it first in `<head>`, without `defer` or `async` |
+| No "Capture screen" button | The browser does not offer it: the page is not on HTTPS, or it is a phone. "Attach image" still works |
+| Something private got through | Remove the line before sharing, then add a pattern or `data-private` so that it does not happen again |
+| A harmless number shows as `[number]` | Long numbers are hidden on purpose, as they can be phone or card numbers |
+| A new setting has no effect | `init` was called twice. The second call returns the instance that is already running |
+
 ## Architecture and design
 
-MaskedBug is one script that runs inside the visitor's browser. It has no server and no database. The diagrams below are drawn from the code in `src`.
+MaskedBug is one script that runs inside the visitor's browser. It has no server and no database. The diagrams show the code in `src`. They are `.drawio.svg` files: GitHub shows them as pictures, and [draw.io](https://app.diagrams.net) opens the same files for editing.
 
 ### Architecture diagram
 
-```mermaid
-flowchart TB
-  subgraph browser["Visitor's browser, on your page"]
-    page["Your page: console, fetch, XMLHttpRequest, errors, clicks"]
-    entry["Entry: script tag or init"]
-    recorder["Recorder"]
-    masker["Masker"]
-    memory[("Records in memory")]
-    widget["Dialog in a shadow root"]
-    editor["Screenshot editor"]
-    report["Report builder"]
-    zip["Zip writer"]
-  end
+![Architecture: the recorder watches the page, masks text and keeps records in memory; the dialog shows a copy; a report leaves only on a button press](docs/diagrams/architecture.drawio.svg)
 
-  subgraph leaves["Leaves the browser only when the visitor presses a button"]
-    file["Saved file: Markdown, JSON or zip"]
-    clip["Clipboard"]
-    tracker["New-issue page on GitHub, GitLab or another tracker"]
-    endpoint["Your own onSubmit code"]
-  end
-
-  subgraph hosting["Where the files come from"]
-    dist["dist/maskedbug.min.js on your site"]
-    pages["GitHub Pages: demo and docs"]
-  end
-
-  dist -->|"loaded by a script tag"| entry
-  pages -->|"serves the demo page, which loads the same file"| entry
-  entry -->|"starts"| recorder
-  entry -->|"adds the button"| widget
-  page -->|"calls and events"| recorder
-  recorder -->|"every text"| masker
-  recorder -->|"masked records"| memory
-  memory -->|"snapshot when the dialog opens"| widget
-  widget -->|"capture or attached image"| editor
-  editor -->|"flattened PNG"| widget
-  widget -->|"kept lines, typed text, images"| report
-  report -->|"masks once more"| masker
-  report --> zip
-  report -->|"Save"| file
-  zip -->|"Save zip"| file
-  report -->|"Copy"| clip
-  report -->|"prefilled link in a new tab"| tracker
-  report -->|"Send, only if you set onSubmit"| endpoint
-```
-
-The script makes no network request of its own. The four boxes in the group "Leaves the browser" are the only ways out, and each needs a button press in the dialog.
+The script makes no network request of its own. The four boxes on the right are the only ways out, and each needs a button press in the dialog.
 
 | Part | What it does | Code |
 | --- | --- | --- |
@@ -97,131 +149,16 @@ The script makes no network request of its own. The four boxes in the group "Lea
 
 ### Main flows
 
-**Recording a failed request.** This runs all the time while the page is open.
+![Two flows: problems are noted, masked and kept in memory all the time; when the visitor presses the button they review a copy and choose how to share it](docs/diagrams/report-flow.drawio.svg)
 
-```mermaid
-sequenceDiagram
-  participant Page as Page code
-  participant Rec as Recorder
-  participant Net as Browser fetch
-  participant Mask as Masker
-  participant Mem as Records in memory
-
-  Page->>Rec: fetch(address, options)
-  Rec->>Net: the same call, unchanged
-  Net-->>Rec: response with status 500
-  Rec->>Mask: method and address
-  Mask-->>Rec: address with parameter values hidden
-  Rec->>Mem: add request record
-  Mem->>Mem: drop records older than 5 minutes or over the limit for their kind
-  Rec-->>Page: the same response
-```
-
-A successful request is recorded only if it took at least `slowMs`. Bodies and headers are never read.
-
-**Reporting a bug.**
-
-```mermaid
-sequenceDiagram
-  actor Visitor
-  participant Dialog
-  participant Rec as Recorder
-  participant Editor as Screenshot editor
-  participant Build as Report builder
-  participant Mask as Masker
-  participant Out as File, clipboard, tracker or onSubmit
-
-  Visitor->>Dialog: press Report a bug
-  Dialog->>Rec: snapshot()
-  Rec-->>Dialog: copy of the records
-  Dialog->>Build: read browser details and site context
-  Build-->>Dialog: masked label and value pairs
-  Dialog-->>Visitor: every line, each with a Remove button
-  Visitor->>Dialog: type title and description, remove lines
-  opt Screenshot
-    Visitor->>Editor: capture or attach, then black out, draw or crop
-    Editor-->>Dialog: flattened PNG
-  end
-  Dialog->>Build: buildReport with what is left
-  Build->>Mask: mask all text again
-  Build-->>Dialog: report
-  Dialog-->>Visitor: exact text in the preview box
-  Visitor->>Dialog: press Save, Copy, the issue button or Send
-  Dialog->>Out: the text and images shown
-```
-
-The issue button takes two presses: the first shows the exact issue text, the second opens the tracker in a new tab. Nothing is posted there until the visitor submits it.
+- **Noticing a problem.** This runs the whole time the page is open. A wrapped call, such as `fetch`, goes to the browser unchanged and its result goes back to the page unchanged. A request is kept only if it failed or took at least `slowMs`. Bodies and headers are never read.
+- **Making a report.** Opening the dialog takes a copy of the records and reads the browser details and your `context`. The preview box always shows the exact text that will be shared, and it is rebuilt after every change.
 
 ### Data model
 
 There is no database. These are the structures the code works with.
 
-```mermaid
-classDiagram
-  class Record {
-    +number id
-    +number time
-    +string type
-  }
-  class ConsoleRecord {
-    +string level
-    +string message
-  }
-  class ErrorRecord {
-    +string message
-    +string stack
-  }
-  class RequestRecord {
-    +string method
-    +string url
-    +status
-    +number ms
-  }
-  class ClickRecord {
-    +string target
-  }
-  class Shot {
-    +string name
-    +number width
-    +number height
-    +canvas
-    +blob
-  }
-  class Report {
-    +string format
-    +string title
-    +string description
-    +string created
-    +object environment
-    +object context
-    +array events
-    +array screenshots
-  }
-  class ReportEvent {
-    +string time
-    +string type
-  }
-  class ReportScreenshot {
-    +string name
-    +number width
-    +number height
-  }
-  class Tracker {
-    +string name
-    +string place
-    +link(title, body)
-  }
-
-  Record <|-- ConsoleRecord
-  Record <|-- ErrorRecord
-  Record <|-- RequestRecord
-  Record <|-- ClickRecord
-  Report "1" *-- "0..*" ReportEvent : events
-  Report "1" *-- "0..*" ReportScreenshot : screenshots
-  ReportEvent ..> Record : built from a kept record
-  ReportScreenshot ..> Shot : name and size only
-  Tracker ..> Report : makes a link from
-```
+![Data model: four kinds of record, and a report made of events and screenshot entries](docs/diagrams/data-model.drawio.svg)
 
 - **Record.** What the recorder keeps. `type` is `console`, `error`, `request` or `click`, and the other fields depend on it. `time` is a number of milliseconds. `status` is the HTTP status, or one of `failed`, `aborted`, `timed out` or `opaque`. `stack` is present only when the error had one.
 - **Shot.** A finished screenshot held by the dialog: the flattened canvas and its PNG.
@@ -309,42 +246,9 @@ npx playwright install chromium firefox webkit
 npm test
 ```
 
-`npm test` builds, runs the unit tests, which end with `fail 0`, and then the browser tests, which end with a line such as `76 passed`. Two browser tests are skipped outside Chromium. The browser tests start and stop their own server.
+`npm test` builds, runs the unit tests, which end with `fail 0`, and then the browser tests, which end with a line such as `88 passed`. Two browser tests are skipped outside Chromium. The browser tests start and stop their own server.
 
 **Stop it.** Press Ctrl+C in the terminal where the server is running. Nothing else is left running, and nothing is stored outside the project folder except the test browsers that Playwright downloaded.
-
-## Quick start
-
-Download [`dist/maskedbug.min.js`](dist/maskedbug.min.js), put it on your site, and add this early in `<head>` so that it catches errors during page load:
-
-```html
-<script src="/maskedbug.min.js" data-repo="your-name/your-repo"></script>
-```
-
-`data-repo` turns on the "GitHub issue" button. Leave it out if you do not want that.
-
-The file is about 36 KB, or 15 KB gzipped, with no dependencies.
-
-### Send reports to your own endpoint
-
-The widget makes no network requests itself. Pass `onSubmit` and it adds a Send button:
-
-```html
-<script src="/maskedbug.min.js" data-manual></script>
-<script>
-  MaskedBug.init({
-    async onSubmit({ json, screenshots }) {
-      const form = new FormData();
-      form.append('report', json);
-      for (const shot of screenshots) form.append('screenshots', shot.blob, shot.name);
-      const response = await fetch('/bug-reports', { method: 'POST', body: form });
-      if (!response.ok) throw new Error('Not saved');
-    },
-  });
-</script>
-```
-
-If the callback throws, the reporter is told and keeps the draft. It receives `report` (an object), `json`, `markdown`, `screenshots` (`name`, `width`, `height`, `blob`) and `zip()`, all after masking and removals. Treat a report as untrusted input on your server, as you would any form.
 
 ## What a report looks like
 
@@ -483,14 +387,14 @@ Your own code can still log any of these. If it does, they are treated as consol
 
 ### What is masked
 
-Email addresses; passwords, tokens and keys written as `name: value`; bearer tokens, JWTs and common key formats; authorization and cookie lines; private keys; logins and query values in links; UUIDs, long hex ids and long random strings; and any run of nine or more digits, such as cards and phone numbers. Text the reporter types is masked the same way.
+Email addresses; passwords, tokens and keys written as `name: value`; bearer tokens, JWTs and common key formats; authorization and cookie lines; private keys; logins and query values in links; UUIDs, MAC addresses, long hex ids and long random strings; IP addresses; and any run of nine or more digits, such as cards and phone numbers. In ordinary sentences, a password, PIN or one-time code that contains a digit is hidden too, as in "my password is hunter2". Text the reporter types is masked the same way.
 
 Masking runs when something is recorded, so the original is not kept, and again when a report is built.
 
 ## Limits
 
 - **Masking uses patterns and can miss things.** Names, street addresses, short codes and unusual formats will get through. It also hides harmless things, such as a long order number. The review step is there for this reason, so please do not switch to sending reports without it.
-- **Pictures are not masked.** The reporter has to black out or crop away private parts. Blackouts replace the pixels in the saved image, cropping removes what is outside the box, and the original is dropped. Text the reporter adds to a picture is masked before it is drawn.
+- **Pictures are not masked.** The reporter has to black out or crop away private parts. Blackouts replace the pixels in the saved image, cropping removes what is outside the box, and the original is dropped. Text the reporter adds to a picture is masked before it is drawn, and is moved or made smaller so that it fits.
 - **Screen capture depends on the browser.** It needs HTTPS and is missing on most phones. Attaching an image works everywhere.
 - **Issue links are short.** Long reports lose their oldest entries first, and the dialog says how many. Images cannot be put in a link. Issues in a public project are public. The GitLab link follows GitLab's documented format but has not been tried against a live GitLab.
 - DevTools shows MaskedBug as the source line of console messages while it is running. Adding its file to the ignore list fixes that.
@@ -519,7 +423,8 @@ These were chosen on the cautious side while building version 0.2. Each is easy 
 | Report format | Site details go in a new optional `context` field, and the format name stays `maskedbug/1` | Rename the format to `maskedbug/2` |
 | Text on screenshots | Masked like other typed text, 80 characters at most, one colour and size | Leave it unmasked, or offer colours and sizes |
 | Crop | The last crop drawn is the one used; boxes under 16 pixels are ignored | Several crops, or no lower limit |
-| Version | `0.2.0`, not tagged or published | Another number |
+| IP addresses | Hidden as `[ip]`, as they can point to a person. Version numbers and `127.0.0.1` stay | Keep them, which helps when debugging network problems |
+| Version | `0.2.1`, not tagged or published | Another number |
 
 **Not built: history that survives a page reload.** It would keep masked entries in the browser's session storage. Today nothing is stored anywhere, and the README and docs say so. That promise is the owner's to change.
 
@@ -543,7 +448,7 @@ The [`docs`](docs/index.html) folder holds a small static site: an overview, a r
 
 ```bash
 npm run build          # writes dist/ and prints the sizes
-npm run test:unit      # masking, report, zip and docs checks, in Node
+npm run test:unit      # masking, recorder, report, zip and docs checks, in Node
 npm run test:browser   # the widget in Chromium, Firefox and WebKit
 ```
 
@@ -566,7 +471,7 @@ The tests check masking in each output, that wrapped functions behave as before 
 | `src/index.js`, `src/script.js` | `init`, and the script-tag entry that reads data attributes |
 | `dist/` | The built files you put on a site |
 | `index.html` | The demo page that GitHub Pages serves |
-| `docs/` | The documentation site |
+| `docs/` | The documentation site. The diagrams are in `docs/diagrams` |
 | `test/` | Unit tests (`*.test.js`), browser tests (`*.spec.js`) and their fixtures |
 | `build.mjs`, `serve.mjs` | The build script and the local server for the demo and tests |
 

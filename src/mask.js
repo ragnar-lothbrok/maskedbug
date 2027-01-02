@@ -8,6 +8,9 @@ const SECRET_WHOLE = 'auth|session|sid|pin|otp|pass';
 const SECRET_KEY = new RegExp(`(?:${SECRET_WORDS}|authorization|cookie)|(?:^|[^a-z])(?:${SECRET_WHOLE})(?:$|[^a-z])`, 'i');
 const VALUE = String.raw`(?:\[\w+\]|"(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])*'?|[^\s,;&"'}\])]+)`;
 
+// Passwords and codes in plain sentences: "my password is hunter2", "OTP 482913".
+const SPOKEN = 'passwords?|passwd|pwd|passcode|otp|pin|(?:verification|security|login|one[- ]time|access|sms) code';
+
 const mixed = (s) => /\d/.test(s) && /[a-z]/i.test(s);
 
 const BUILT_IN = [
@@ -20,11 +23,19 @@ const BUILT_IN = [
   // Query and fragment values, in full URLs and in relative ones.
   [/([?&#][^\s=&#"'<>]{1,200})=[^\s&#"'<>]*/g, '$1=[hidden]'],
   [/\b(bearer|basic|digest)\s+[\w.~+/=-]{6,}/gi, '$1 [token]'],
-  [new RegExp(String.raw`([\w-]{0,40}(?:${SECRET_WORDS})[\w-]{0,40}|\b(?:${SECRET_WHOLE}))(\\*["']?\s*[:=]\s*\\*)${VALUE}`, 'gi'), '$1$2[hidden]'],
+  [new RegExp(String.raw`([\w-]{0,40}(?:${SECRET_WORDS})[\w-]{0,40}|\b(?:${SECRET_WHOLE}))(\\*["']?\s*(?:[:=]|%3[ad])\s*\\*)${VALUE}`, 'gi'), '$1$2[hidden]'],
+  // Only when the value has a digit, so "password is required" stays readable.
+  [new RegExp(String.raw`\b(${SPOKEN})(\s+(?:(?:is|was)\s+)?["']?)(?=[^\s"']{0,60}\d)[^\s"',;]{4,}`, 'gi'), '$1$2[hidden]'],
   [/\beyJ[\w-]{5,}(?:\.[\w-]*){1,4}/g, '[token]'],
   [/\b(?:sk|pk|rk|ghp|gho|ghs|ghu|ghr|glpat|github_pat|xox[a-z]|npm)[-_][\w-]{8,}/g, '[token]'],
-  [/\b(?:AKIA|ASIA)[A-Z0-9]{12,}|\bAIza[\w-]{20,}/g, '[token]'],
+  [/\b(?:AKIA|ASIA)[A-Z0-9]{12,}|\bAIza[\w-]{20,}|\bya29\.[\w-]{10,}|\bSG\.[\w-]{10,}\.[\w-]{10,}/g, '[token]'],
+  // 40 characters of base64 with slashes, the shape of a cloud secret key.
+  [/(?<![\w/+=.-])[A-Za-z0-9/+]{40}(?![\w/+=.-])/g, (m) => (mixed(m) && /[A-Z]/.test(m) && /[a-z]/.test(m) ? '[token]' : m)],
   [/[\p{L}\p{N}._%+'-]{1,128}(?:@|%40)[\p{L}\p{N}.-]{1,253}\.[\p{L}]{2,24}/giu, '[email]'],
+  [/(?<![\w:-])(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![\w:-])/gi, '[id]'],
+  // IP addresses. Version numbers (v1.2.3.4, Browser/1.2.3.4) and this machine's own address stay.
+  [/(?<![\w.]|\w\/)(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\w]|\.\d)/g, (m) => (m === '127.0.0.1' || m === '0.0.0.0' ? m : '[ip]')],
+  [/(?<![\w:.])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){1,6}(?::[0-9a-f]{1,4}){1,6})(?![\w:])/gi, (m) => (/\d/.test(m) ? '[ip]' : m)],
   [/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/gi, '[id]'],
   [/(?<![0-9a-z])[0-9a-f]{16,}(?![0-9a-z])/gi, '[id]'],
   [/[A-Za-z0-9]{20,}/g, (m) => (mixed(m) ? '[token]' : m)],

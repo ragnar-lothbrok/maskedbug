@@ -80,3 +80,28 @@ test('secret names', () => {
   for (const n of ['password', 'apiKey', 'x-api-key', 'sessionId', 'PIN', 'userToken']) assert.ok(isSecretName(n), n);
   for (const n of ['author', 'spinner', 'name', 'items']) assert.ok(!isSecretName(n), n);
 });
+
+test('addresses of people and devices are hidden, versions and this machine are not', () => {
+  const m = createMasker();
+  for (const [input, expected] of [
+    ['from 203.0.113.7:8080', 'from [ip]:8080'], ['http://198.51.100.24/a', 'http://[ip]/a'], ['ip 192.0.2.1.', 'ip [ip].'],
+    ['2001:db8:85a3::8a2e:370:7334', '[ip]'], ['[2001:db8:0:0:0:0:0:1]', '[[ip]]'], ['mac 00:1B:44:11:3A:B7', 'mac [id]'],
+  ]) assert.equal(m.text(input), expected);
+  for (const plain of ['v1.2.3.4', 'Chrome/140.0.0.0', 'http://127.0.0.1:4178/', '300.1.1.1', '1.2.3.4.5', 'at 12:30:45', 'std::string', 'Fade::add', '::1']) assert.equal(m.text(plain), plain);
+});
+
+test('passwords and codes in an ordinary sentence', () => {
+  const m = createMasker();
+  for (const [input, expected] of [
+    ['My password is hunter2.', 'My password is [hidden]'], ['Password "hunter2" fails', 'Password "[hidden]" fails'], ['OTP 482913 was refused', 'OTP [hidden] was refused'],
+    ['the verification code is 482913', 'the verification code is [hidden]'], ['next=%2Fa%3Ftoken%3Dabc123', 'next=%2Fa%3Ftoken%3D[hidden]'],
+  ]) assert.equal(m.text(input), expected);
+  for (const plain of ['password is required', 'The password reset page is blank', 'pin 4 is loose', 'error code 4001', 'token expired']) assert.equal(m.text(plain), plain);
+});
+
+test('more key formats', () => {
+  const m = createMasker();
+  for (const key of ['ya29.' + 'a0AfH6SMBxyz-abc_123', 'SG.' + 'abcdefghijklmnop.qrstuvwxyz-abcd', 'wJalrXUtnFEMI/K7MDENG/' + 'bPxRfiCYEXAMPLEKEY']) assert.equal(m.text(`key ${key} end`), 'key [token] end');
+  const path = 'src/components/Api2/LongFolderName/FileAbc';
+  assert.equal(m.text(path), path);
+});
